@@ -55,7 +55,7 @@
 - [x] In-list search / filter (Ctrl+F) over the current folder listing
 - [x] Deep name search (scope: this folder / My files / Shared) via official `filesystem list` walk — cancelable; name metadata only; no content index; slow on large trees
 - [x] Clickable breadcrumb trail for the current remote path
-- [x] List / grid view toggle with extension-aware file-type icons
+- [x] List / grid view toggle with extension-aware file-type icons (1.18.2: richer MIME/ext map; pixel thumbs blocked — CLI 0.9.x has no preview download)
 - [x] Multi-select bulk trash / download / move
 - [x] Read-only Properties dialog (name, type, size, modified, share status, full path; folder size via CLI 0.9.0 `filesystem size`)
 - [x] Remember window size and last-visited folder across launches
@@ -98,6 +98,7 @@
 | Official CLI `mount` / Proton Sync | Blocked — wait for Proton (0.9.0 `--help` has no `mount`) |
 | Account takeout UI (`takeout run`) | Done — Settings / Help wizard wraps real `takeout run` (my-files / devices / photos / revisions) |
 | Official Proton Linux GUI | Blocked — replace this app when Proton ships it |
+| Pixel image thumbnails in list/grid | Blocked — CLI 0.9.0 has no thumbnail/preview download; do not mass-download files for thumbs (see CHANGELOG 1.18.2) |
 
 ## Priority: watch Proton / ecosystem (do not reimplement)
 
@@ -108,4 +109,5 @@
 - [x] Settings / Help wizard for official `takeout run` (include my-files / devices / photos / revisions) — Adw MessageDialog with section checkboxes + folder picker; runs live CLI export
 - [x] Folder size in Properties via `filesystem size` (CLI 0.9.0+)
 - [ ] JSON progress events from Proton for transfers (still best-effort spinner scrape on 0.9.0)
+- [ ] Pixel thumbnails / previews in list+grid if/when official CLI exposes a thumbnail or preview download (local scoped cache under `~/.cache/proton-drive-desktop/thumbs/`, clearable, default-off or Photos-only; never invent folder covers; never download full files for every row)
 

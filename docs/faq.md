@@ -16,6 +16,8 @@
 
 **Where is my storage quota in Settings?** Unavailable for now. Live official CLI 0.9.0 `--help` has no `quota`, `storage`, `usage`, or `account` command (auth, filesystem incl. size, sharing, invitation, album, photo, takeout — still no quota). Settings → **Storage quota** probes that help text and shows Unavailable — this app never invents used/total numbers. When Proton adds a public CLI command, the watch item in [ROADMAP.md](../ROADMAP.md) can grow a real UI.
 
+**Why don’t photos show real image thumbnails?** List and grid use themed MIME/extension icons from listing ``mediaType`` and the filename. Live CLI 0.9.0 has no thumbnail or preview download command (only upload ``--skip-thumbnails``). This app will not download every file in a folder just to render a preview. When Proton exposes a CLI-native preview, a local clearable cache can land — see [ROADMAP.md](../ROADMAP.md).
+
 **Can I install it like Proton Pass or Proton VPN?** Pass is Flathub (`me.proton.Pass`). VPN is Arch extra (`pacman -S proton-vpn-gtk-app`). This app uses `./install.sh`, `make user-install`, or an optional Debian/Ubuntu `.deb` from GitHub Releases, plus a separate official CLI on PATH (source tarball + SHA256SUMS; optional AppImage / `.deb` still need host GTK and `proton-drive`). There is no Flathub listing yet.
 
 **How do I set up multiple always-on folders?** Settings → Always-on → Sync pairs (add/edit/remove). Each pair is a local directory ↔ a `/my-files/...` remote root. Guided setup on first launch covers checksum, preview, seed, and enable. Pause sync from Settings or the tray without turning always-on off. Activity (recent passes) is in the same Settings group. Step-by-step: [examples/example-02.md](examples/example-02.md).

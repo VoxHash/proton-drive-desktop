@@ -462,63 +462,97 @@ def crumbs_for_path(path: str) -> list[tuple[str, str]]:
     return crumbs
 
 
+# Themed icons for list/grid rows. Official CLI 0.9.x exposes ``mediaType`` on
+# listings but has no thumbnail/preview download command — pixel thumbs would
+# require full ``filesystem download`` / ``photo download`` per row (opsec:
+# bandwidth + temp plaintext). Prefer these MIME/extension icons until Proton
+# ships a CLI-native preview.
 _EXT_ICONS: dict[str, str] = {
     ".7z": "package-x-generic",
     ".aac": "audio-x-generic",
+    ".ai": "image-x-generic",
+    ".apk": "package-x-generic",
+    ".appimage": "application-x-iso9660-appimage",
     ".avi": "video-x-generic",
+    ".avif": "image-x-generic",
+    ".bash": "text-x-script",
     ".bmp": "image-x-generic",
+    ".bz2": "package-x-generic",
     ".c": "text-x-generic",
     ".cpp": "text-x-generic",
     ".css": "text-css",
     ".csv": "text-csv",
+    ".deb": "package-x-generic",
+    ".dmg": "media-optical",
     ".doc": "x-office-document",
     ".docx": "x-office-document",
+    ".epub": "application-epub+zip",
     ".flac": "audio-x-generic",
     ".flv": "video-x-generic",
     ".gif": "image-x-generic",
     ".go": "text-x-generic",
     ".gz": "package-x-generic",
     ".heic": "image-x-generic",
+    ".heif": "image-x-generic",
     ".htm": "text-html",
     ".html": "text-html",
     ".ico": "image-x-generic",
+    ".img": "media-optical",
+    ".iso": "media-optical",
     ".java": "text-x-generic",
     ".jpeg": "image-x-generic",
     ".jpg": "image-x-generic",
     ".js": "text-x-script",
     ".json": "text-x-generic",
     ".m4a": "audio-x-generic",
+    ".m4v": "video-x-generic",
     ".md": "text-x-generic",
     ".mkv": "video-x-generic",
+    ".mobi": "application-epub+zip",
     ".mov": "video-x-generic",
     ".mp3": "audio-x-generic",
     ".mp4": "video-x-generic",
+    ".odg": "x-office-drawing",
     ".odp": "x-office-presentation",
     ".ods": "x-office-spreadsheet",
     ".odt": "x-office-document",
     ".ogg": "audio-x-generic",
+    ".opus": "audio-x-generic",
+    ".otf": "font-x-generic",
     ".pdf": "application-pdf",
     ".png": "image-x-generic",
     ".ppt": "x-office-presentation",
     ".pptx": "x-office-presentation",
-    ".py": "text-x-script",
+    ".psd": "image-x-generic",
+    ".py": "text-x-python",
     ".rar": "package-x-generic",
+    ".rpm": "package-x-generic",
     ".rs": "text-x-generic",
     ".rtf": "x-office-document",
+    ".sh": "text-x-script",
+    ".sql": "text-x-generic",
     ".svg": "image-x-generic",
     ".tar": "package-x-generic",
     ".tgz": "package-x-generic",
+    ".tif": "image-x-generic",
+    ".tiff": "image-x-generic",
+    ".torrent": "network-workgroup",
     ".ts": "text-x-script",
+    ".ttf": "font-x-generic",
     ".txt": "text-x-generic",
     ".wav": "audio-x-generic",
     ".webm": "video-x-generic",
     ".webp": "image-x-generic",
+    ".woff": "font-x-generic",
+    ".woff2": "font-x-generic",
     ".xls": "x-office-spreadsheet",
     ".xlsx": "x-office-spreadsheet",
     ".xml": "text-xml",
+    ".xz": "package-x-generic",
     ".yaml": "text-x-generic",
     ".yml": "text-x-generic",
     ".zip": "package-x-generic",
+    ".zst": "package-x-generic",
 }
 
 _MIME_ICONS: dict[str, str] = {
@@ -526,16 +560,38 @@ _MIME_ICONS: dict[str, str] = {
     "application/zip": "package-x-generic",
     "application/x-7z-compressed": "package-x-generic",
     "application/x-rar-compressed": "package-x-generic",
+    "application/vnd.rar": "package-x-generic",
     "application/gzip": "package-x-generic",
     "application/x-tar": "package-x-generic",
+    "application/x-bzip2": "package-x-generic",
+    "application/x-xz": "package-x-generic",
+    "application/zstd": "package-x-generic",
+    "application/epub+zip": "application-epub+zip",
+    "application/x-iso9660-image": "media-optical",
+    "application/x-cd-image": "media-optical",
+    "application/x-apple-diskimage": "media-optical",
+    "application/vnd.android.package-archive": "package-x-generic",
+    "application/vnd.debian.binary-package": "package-x-generic",
+    "application/x-rpm": "package-x-generic",
+    "application/x-bittorrent": "network-workgroup",
+    "application/font-sfnt": "font-x-generic",
+    "application/font-woff": "font-x-generic",
+    "font/ttf": "font-x-generic",
+    "font/otf": "font-x-generic",
+    "font/woff": "font-x-generic",
+    "font/woff2": "font-x-generic",
     "application/json": "text-x-generic",
     "application/xml": "text-xml",
     "text/csv": "text-csv",
     "text/html": "text-html",
     "text/css": "text-css",
     "text/javascript": "text-x-script",
+    "text/x-python": "text-x-python",
+    "text/x-shellscript": "text-x-script",
     "application/javascript": "text-x-script",
     "application/typescript": "text-x-script",
+    "application/x-python": "text-x-python",
+    "application/x-shellscript": "text-x-script",
     "application/msword": "x-office-document",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "x-office-document",
     "application/vnd.oasis.opendocument.text": "x-office-document",
@@ -545,11 +601,16 @@ _MIME_ICONS: dict[str, str] = {
     "application/vnd.ms-powerpoint": "x-office-presentation",
     "application/vnd.openxmlformats-officedocument.presentationml.presentation": "x-office-presentation",
     "application/vnd.oasis.opendocument.presentation": "x-office-presentation",
+    "application/vnd.oasis.opendocument.graphics": "x-office-drawing",
 }
 
 
 def file_type_icon(*, kind: str, name: str = "", media_type: str = "") -> str:
-    """Pick a themed icon name from Drive item kind, MIME, or filename extension."""
+    """Pick a themed icon for list/grid from kind, ``mediaType``, or extension.
+
+    Folders always use the folder icon (no invented cover/preview). Pixel image
+    thumbnails are intentionally not generated: CLI 0.9.x has no preview API.
+    """
     kind_l = (kind or "").lower()
     if kind_l == "folder":
         return "folder"
@@ -573,9 +634,17 @@ def file_type_icon(*, kind: str, name: str = "", media_type: str = "") -> str:
             return "video-x-generic"
         if mime.startswith("audio/"):
             return "audio-x-generic"
+        if mime.startswith("font/"):
+            return "font-x-generic"
         if mime.startswith("text/"):
-            return "text-html" if "html" in mime else "text-x-generic"
-        if any(token in mime for token in ("zip", "compressed", "archive", "tar", "gzip")):
+            if "html" in mime:
+                return "text-html"
+            if "python" in mime:
+                return "text-x-python"
+            if "shell" in mime or mime.endswith("/x-sh"):
+                return "text-x-script"
+            return "text-x-generic"
+        if any(token in mime for token in ("zip", "compressed", "archive", "tar", "gzip", "bzip", "xz", "zstd")):
             return "package-x-generic"
         if "spreadsheet" in mime or "excel" in mime:
             return "x-office-spreadsheet"
@@ -583,6 +652,14 @@ def file_type_icon(*, kind: str, name: str = "", media_type: str = "") -> str:
             return "x-office-presentation"
         if "wordprocessing" in mime or "msword" in mime or "opendocument.text" in mime:
             return "x-office-document"
+        if "opendocument.graphics" in mime or "drawing" in mime:
+            return "x-office-drawing"
+        if "epub" in mime:
+            return "application-epub+zip"
+        if "iso9660" in mime or "cd-image" in mime or "diskimage" in mime:
+            return "media-optical"
+        if "bittorrent" in mime:
+            return "network-workgroup"
 
     ext = Path(name or "").suffix.lower()
     if ext in _EXT_ICONS:
@@ -600,6 +677,8 @@ def file_type_icon(*, kind: str, name: str = "", media_type: str = "") -> str:
                 return "video-x-generic"
             if guessed.startswith("audio/"):
                 return "audio-x-generic"
+            if guessed.startswith("font/"):
+                return "font-x-generic"
             gicon = Gio.content_type_get_icon(guessed)
             if isinstance(gicon, Gio.ThemedIcon):
                 for candidate in gicon.get_names():

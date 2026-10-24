@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.18.2] — 2026-10-24
+
+### Changed
+
+- List and grid views use richer MIME / extension themed icons (epub, fonts, ISO/DMG, Python, archives, drawings, torrents, and more) from listing ``mediaType`` and filename — still no pixel image previews
+
+### Caveats
+
+- **Pixel thumbnails deferred (opsec):** live official CLI 0.9.0 has no thumbnail/preview download command (upload-only ``--skip-thumbnails``; SDK strings exist but are not a public CLI API). Listing / ``filesystem info`` expose ``mediaType`` only. This app does **not** download every file in a folder to generate thumbs. When Proton ships a CLI-native preview, list/grid can adopt it with a local clearable cache.
+
 ## [1.18.1] — 2026-10-23
 
 ### Fixed
@@ -235,6 +245,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - First GTK4 GUI for Proton's official Drive CLI on Linux
 - Live account listing, upload/download, trash, new folder
 
+[1.18.2]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.18.2
 [1.18.1]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.18.1
 [1.18.0]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.18.0
 [1.17.0]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.17.0

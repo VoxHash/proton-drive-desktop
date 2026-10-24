@@ -34,6 +34,8 @@ Settings and About parse live `proton-drive version` (Proton fetches https://pro
 
 Settings → Storage quota probes live `proton-drive --help` via `cli_help_exposes_storage_quota`. CLI 0.9.0 lists no account/storage quota command, so the row stays Unavailable. This app does not scrape Proton account pages or invent used/total bytes.
 
+List/grid row “thumbnails” are themed icons from listing `mediaType` / extension (`file_type_icon`). CLI 0.9.0 has no thumbnail or preview download command; `filesystem info` / list do not return preview blobs. Pixel thumbs stay deferred — do not mass-`filesystem download` / `photo download` for every row, and do not call undocumented SDK endpoints.
+
 ## Interop, not replace (out of process)
 
 This repository stays a GTK wrapper over the official CLI. It does not embed or fork FUSE/rclone clients, TrueNAS cron packages, or Home Assistant add-ons. Users who need those niches run them separately — link table in [Usage — Interop](usage.md#interop-not-replace):

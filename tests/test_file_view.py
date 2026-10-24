@@ -40,7 +40,13 @@ def test_file_type_icon_extensions() -> None:
     assert file_type_icon(kind="file", name="clip.mp4") == "video-x-generic"
     assert file_type_icon(kind="file", name="song.mp3") == "audio-x-generic"
     assert file_type_icon(kind="file", name="photo.png") == "image-x-generic"
-    assert file_type_icon(kind="file", name="app.py") == "text-x-script"
+    assert file_type_icon(kind="file", name="app.py") == "text-x-python"
+    assert file_type_icon(kind="file", name="book.epub") == "application-epub+zip"
+    assert file_type_icon(kind="file", name="disk.iso") == "media-optical"
+    assert file_type_icon(kind="file", name="font.ttf") == "font-x-generic"
+    assert file_type_icon(kind="file", name="setup.sh") == "text-x-script"
+    assert file_type_icon(kind="file", name="sketch.odg") == "x-office-drawing"
+    assert file_type_icon(kind="file", name="seed.torrent") == "network-workgroup"
 
 
 def test_file_type_icon_mime_overrides_extension() -> None:
@@ -52,6 +58,17 @@ def test_file_type_icon_mime_overrides_extension() -> None:
         file_type_icon(kind="file", name="clip.bin", media_type="video/webm")
         == "video-x-generic"
     )
+    assert (
+        file_type_icon(kind="file", name="x.bin", media_type="application/epub+zip")
+        == "application-epub+zip"
+    )
+    assert file_type_icon(kind="file", name="x.bin", media_type="font/woff2") == "font-x-generic"
+
+
+def test_file_type_icon_no_folder_preview_invention() -> None:
+    """Folders stay folder icons even when the name looks like a photo album."""
+    assert file_type_icon(kind="folder", name="Vacation Photos") == "folder"
+    assert file_type_icon(kind="folder", name="cover.jpg") == "folder"
 
 
 if __name__ == "__main__":
@@ -59,4 +76,5 @@ if __name__ == "__main__":
     test_file_type_icon_kinds()
     test_file_type_icon_extensions()
     test_file_type_icon_mime_overrides_extension()
+    test_file_type_icon_no_folder_preview_invention()
     print("file view checks passed")
