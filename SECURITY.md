@@ -37,7 +37,7 @@ If you need to authenticate, run `proton-drive auth login` (or the in-app path t
 - Protecting a compromised endpoint (malware, keyloggers, a world-writable fake `proton-drive` on `PATH`, unlocked keyring, rootkits). Full-disk encryption, screen lock, OS updates, and Proton 2FA remain user controls.
 - Guaranteeing Proton AG’s server-side or CLI security model (see Proton’s own Drive security / threat-model material).
 - Shipping or redistributing Proton’s prebuilt CLI binaries from this repository.
-- Telemetry, crash uploaders, or phones-home HTTP APIs operated by this project. The only network use from this codebase’s verify helper is fetching Proton’s public CLI index/checksums for optional SHA-512 checks; Drive traffic goes through the official CLI.
+- Telemetry, crash uploaders, or phones-home HTTP APIs operated by this project. Network use from this codebase is limited to: (1) fetching Proton’s public CLI index/checksums for optional SHA-512 checks; (2) optional user-triggered GUI update checks against GitHub Releases (`api.github.com` / `github.com` HTTPS only). Drive traffic goes through the official CLI.
 
 ### Assets
 

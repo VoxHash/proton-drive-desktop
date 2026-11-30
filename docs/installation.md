@@ -30,6 +30,10 @@ sudo apt-get install -y python3 python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 \
   libgtk-4-1 libadwaita-1-0 libsecret-1-0 gettext
 ```
 
+## GUI updates from GitHub Releases
+
+After install, Help → **Check for GUI updates** or Settings → Application → **This GUI** compares the running version to the latest [GitHub Release](https://github.com/VoxHash/proton-drive-desktop/releases). HTTPS only (`api.github.com` / `github.com`); no custom CDN and no telemetry. A newer build opens the release page (AppImage / `.deb` / source + `SHA256SUMS`) or can download a checksum-verified source tarball — the app does **not** silently replace itself. This path is separate from Settings → CLI updates (official `proton-drive`).
+
 ## Debian / Ubuntu `.deb`
 
 GitHub Releases may include `proton-drive-desktop_<version>_all.deb` (Architecture: all). It installs **this GTK GUI only** under `/usr` and Depends on distro GTK4 / libadwaita / PyGObject packages. It does **not** ship the official `proton-drive` CLI — install that separately and keep it on `PATH`.

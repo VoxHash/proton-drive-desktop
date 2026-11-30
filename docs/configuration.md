@@ -22,6 +22,7 @@
 | Settings → Storage quota | Probes live `proton-drive --help` for an account/storage quota command; CLI 0.9.0 has none → Unavailable (no invented numbers) |
 | Settings → CLI path | File picker for the `proton-drive` binary |
 | Settings → CLI version / CLI updates | Live `proton-drive version` (current CLI vs whether Proton reports a newer one) |
+| Settings → This GUI / Help → Check for GUI updates | GitHub Releases check for this desktop app only (HTTPS to `api.github.com` / `github.com`; open release or SHA-256-verified source tarball; never silent install; not CLI updates) |
 | Settings → Start with this session | `~/.config/autostart/io.github.voxhash.ProtonDriveDesktop.desktop` |
 | Settings → Sync interval (seconds) | Always-on poll interval in `gui.json` (`sync_interval_seconds`; default 300; range 60–86400). Drives GUI due-checks and systemd `OnUnitActiveSec` |
 | Settings → Per-pass timeout | Optional watchdog in `gui.json` (`sync_pass_timeout_seconds`; `0` = off, else 60–86400; suggested 3600). Cancels the owned CLI transfer process tree when a pass exceeds the budget |

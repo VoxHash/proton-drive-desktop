@@ -15,6 +15,9 @@ TERMS_URL = "https://proton.me/legal/terms"
 PRIVACY_URL = "https://proton.me/legal/privacy"
 ISSUE_URL = "https://github.com/VoxHash/proton-drive-desktop/issues"
 WEBSITE_URL = "https://github.com/VoxHash/proton-drive-desktop"
+GITHUB_REPO = "VoxHash/proton-drive-desktop"
+GITHUB_RELEASES_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+GITHUB_RELEASES_URL = f"https://github.com/{GITHUB_REPO}/releases/latest"
 
 
 def repo_root() -> Path:

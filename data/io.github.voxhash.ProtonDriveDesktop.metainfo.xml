@@ -29,6 +29,11 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.19.0" date="2026-11-29">
+      <description>
+        <p>About → Legal shows the full MIT text (fixes Adw “See the The MIT License” wording) with VoxHash Technologies copyright and Proton AG trademark disclaimer. Settings and Help can check GitHub Releases for a newer GUI over HTTPS and open the release page or download a checksum-verified source tarball — separate from official CLI updates. No custom CDN; no silent auto-install.</p>
+      </description>
+    </release>
     <release version="1.18.2" date="2026-10-24">
       <description>
         <p>Richer MIME and extension icons in list and grid views. Pixel image thumbnails stay deferred: official CLI 0.9.x has no thumbnail or preview download command, and this app will not download every file just to show a preview.</p>

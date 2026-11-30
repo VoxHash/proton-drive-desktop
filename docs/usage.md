@@ -28,7 +28,8 @@ Settings can enable an **always-on folder** (default `~/Proton Drive`). That is 
 
 The primary menu (hamburger) matches official Drive’s Help / Settings / About / account actions:
 
-- **Settings** — live account email, Storage quota (Unavailable until the official CLI exposes a quota command; probed on open), CLI version vs Proton newer check and path, theme, language (System default, English, ru, zh_CN, ar, it, pt, es, ko, ja; restarts the app; Arabic RTL), download folder, parallel transfers (1–4 CLI jobs), always-on folder (enable, path, worker activity), XDG autostart, optional systemd user timer, sign out (`proton-drive auth logout`)
+- **Settings** — live account email, Storage quota (Unavailable until the official CLI exposes a quota command; probed on open), CLI version vs Proton newer check and path, **This GUI** updates via GitHub Releases (separate from CLI updates; open release or verified source tarball; no silent install), theme, language (System default, English, ru, zh_CN, ar, it, pt, es, ko, ja; restarts the app; Arabic RTL), download folder, parallel transfers (1–4 CLI jobs), always-on folder (enable, path, worker activity), XDG autostart, optional systemd user timer, sign out (`proton-drive auth logout`)
+- **About → Legal** — MIT license text (VoxHash Technologies), no warranty, Proton AG trademark disclaimer; this GUI is not Proton’s official Linux Drive client
 - **Proton Drive Help** — https://proton.me/support/drive
 - **Drive CLI Help** — https://proton.me/support/drive-cli
 - **Open Drive in browser** — https://drive.proton.me

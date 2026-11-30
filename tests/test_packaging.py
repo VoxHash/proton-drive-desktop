@@ -134,12 +134,22 @@ def test_distribution_kit() -> None:
     assert "gir1.2-adw-1" in control_text
     assert "does not ship the proton-drive" in control_text
     assert "@VERSION@" in control_text
+    assert "Maintainer: VoxHash <contact@voxhash.dev>" in control_text
+    assert "users.noreply.github.com" not in control_text
+
+    pkgbuild = ROOT / "packaging" / "arch" / "PKGBUILD"
+    assert pkgbuild.is_file(), pkgbuild
+    pkgbuild_text = pkgbuild.read_text(encoding="utf-8")
+    assert "# Maintainer: VoxHash <contact@voxhash.dev>" in pkgbuild_text
+    assert "users.noreply.github.com" not in pkgbuild_text
+    assert "users.noreply.github.com" not in deb_text
 
     copyright_f = ROOT / "packaging" / "debian" / "copyright"
     assert copyright_f.is_file(), copyright_f
     copyright_text = copyright_f.read_text(encoding="utf-8")
     assert "MIT" in copyright_text
     assert "GPL-3.0-or-later" in copyright_text
+    assert "contact@voxhash.dev" in copyright_text
 
     release_yml = ROOT / ".github" / "workflows" / "release.yml"
     assert release_yml.is_file(), release_yml

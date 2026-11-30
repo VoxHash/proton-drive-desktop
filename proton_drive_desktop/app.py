@@ -72,6 +72,7 @@ from .config import (
 )
 from .i18n import _, apply_gtk_direction, language_choices, ngettext, normalize_language, restore_session_locale_env
 from .cli_verify import verify_proton_drive_binary
+from .gui_updates import GuiReleaseInfo, check_latest_gui_release, download_release_tarball
 from .notify import notify_worker_failure
 from .path_trigger import (
     PATH_TRIGGER_DEBOUNCE_SECONDS,
@@ -101,6 +102,7 @@ from .paths import (
     CLI_DOWNLOAD_URL,
     CLI_HELP_URL,
     DRIVE_WEB_URL,
+    GITHUB_RELEASES_URL,
     HELP_URL,
     ISSUE_URL,
     PRIVACY_URL,
@@ -3584,6 +3586,37 @@ class ShareDialog(Adw.Dialog):
         self.window._bg(work, done, self.window._share_error)
 
 
+# Shown on About → Legal. CUSTOM license_type avoids Adw's "See the The MIT License" bug.
+_GUI_LICENSE_TEXT = """\
+MIT License
+
+Copyright (c) 2026 VoxHash Technologies
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Proton, Proton Drive, Proton Mail, Proton Pass, and Proton VPN are trademarks
+of Proton AG. This unofficial GUI is not affiliated with Proton AG. It wraps
+the separate official proton-drive CLI and is not Proton’s own Linux Drive
+client. Report security issues to contact@voxhash.dev (see SECURITY.md).
+"""
+
+
 class DriveApp(Adw.Application):
     def __init__(self) -> None:
         super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.FLAGS_NONE)
@@ -3611,6 +3644,7 @@ class DriveApp(Adw.Application):
         help_section.append(_("Drive CLI Help"), "app.cli-help")
         help_section.append(_("Guided setup"), "app.guided-setup")
         help_section.append(_("Account takeout…"), "app.takeout")
+        help_section.append(_("Check for GUI updates"), "app.check-gui-updates")
         help_section.append(_("Open CLI logs"), "app.logs")
         menu.append_section(None, help_section)
         about = Gio.Menu()
@@ -3631,6 +3665,7 @@ class DriveApp(Adw.Application):
             "help": lambda *_: self._open_url(HELP_URL),
             "cli-help": lambda *_: self._open_url(CLI_HELP_URL),
             "logs": self._on_open_logs,
+            "check-gui-updates": self._on_check_gui_updates,
             "about": self._on_about,
             "quit": lambda *_: self.quit_from_tray(),
         }
@@ -3911,21 +3946,31 @@ class DriveApp(Adw.Application):
             application_icon=APP_ICON_NAME,
             developer_name="VoxHash Technologies",
             version=__version__,
-            comments=_("Unofficial GTK4 GUI for Proton’s official Drive CLI. Not affiliated with Proton AG."),
+            comments=_(
+                "Unofficial GTK4 GUI for Proton’s official Drive CLI. "
+                "Not affiliated with Proton AG. This GUI is separate from the official CLI."
+            ),
             website=WEBSITE_URL,
             issue_url=ISSUE_URL,
             copyright=_("GUI © 2026 VoxHash Technologies. Proton Drive mark © Proton AG."),
-            license_type=Gtk.License.MIT_X11,
+            # CUSTOM avoids Adw's "See the The MIT License" double-the from MIT_X11 naming.
+            license_type=Gtk.License.CUSTOM,
         )
+        about.set_license(_GUI_LICENSE_TEXT)
         about.add_link(_("Proton Drive Help"), HELP_URL)
         about.add_link(_("Terms of Service"), TERMS_URL)
         about.add_link(_("Privacy Policy"), PRIVACY_URL)
+        about.add_link(_("GUI releases"), GITHUB_RELEASES_URL)
         if self._window is not None:
             try:
                 info = self._window.cli.version_info()
                 about.set_debug_info(info.raw)
                 about.set_comments(
-                    _("Unofficial GTK4 GUI for Proton’s official Drive CLI. Not affiliated with Proton AG. Official CLI {version}: {status}").format(
+                    _(
+                        "Unofficial GTK4 GUI for Proton’s official Drive CLI. "
+                        "Not affiliated with Proton AG. This GUI is separate from the official CLI. "
+                        "Official CLI {version}: {status}"
+                    ).format(
                         version=info.cli_version or info.app_version,
                         status=info.status_line,
                     )
@@ -3938,6 +3983,83 @@ class DriveApp(Adw.Application):
             about.present(self._window)
         else:
             about.present()
+
+    def _on_check_gui_updates(self, *_args) -> None:
+        self.show_window()
+        parent = self._window
+
+        def work() -> GuiReleaseInfo:
+            return check_latest_gui_release()
+
+        def done(info: GuiReleaseInfo) -> None:
+            if parent is not None:
+                parent._toast(info.status_line)
+            if info.update_available:
+                dialog = Adw.MessageDialog(
+                    transient_for=parent,
+                    heading=_("GUI update available"),
+                    body=_(
+                        "{status}\n\n"
+                        "Open the GitHub Release page to review notes and download "
+                        "AppImage / .deb / source (SHA256SUMS). "
+                        "This check is for this GUI only — not Proton’s CLI."
+                    ).format(status=info.status_line),
+                )
+                dialog.add_response("close", _("Close"))
+                dialog.add_response("open", _("Open release"))
+                dialog.set_response_appearance("open", Adw.ResponseAppearance.SUGGESTED)
+                if info.tarball_url and info.sha256sums_url:
+                    dialog.add_response("tarball", _("Download source tarball"))
+                dialog.connect("response", self._on_gui_update_dialog, info)
+                dialog.present()
+
+        def failed(exc: BaseException) -> None:
+            if parent is not None:
+                parent._toast(str(exc)[:160])
+            else:
+                dialog = Adw.MessageDialog(
+                    heading=_("GUI update check failed"),
+                    body=str(exc)[:300],
+                )
+                dialog.add_response("ok", _("OK"))
+                dialog.present()
+
+        if parent is not None:
+            parent._bg(work, done, failed)
+        else:
+            try:
+                done(work())
+            except Exception as exc:  # noqa: BLE001
+                failed(exc)
+
+    def _on_gui_update_dialog(self, _dialog, response: str, info: GuiReleaseInfo) -> None:
+        if response == "open":
+            self._open_url(info.html_url or GITHUB_RELEASES_URL)
+            return
+        if response != "tarball":
+            return
+        dest = download_folder()
+        parent = self._window
+
+        def work() -> Path:
+            return download_release_tarball(info, dest)
+
+        def done(path: Path) -> None:
+            if parent is not None:
+                parent._toast(_("Verified download saved to {path}").format(path=path))
+                subprocess.Popen(["xdg-open", str(path.parent)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+        def failed(exc: BaseException) -> None:
+            if parent is not None:
+                parent._toast(str(exc)[:160])
+
+        if parent is not None:
+            parent._bg(work, done, failed)
+        else:
+            try:
+                done(work())
+            except Exception as exc:  # noqa: BLE001
+                failed(exc)
 
     def _on_preferences(self, *_args) -> None:
         self.show_window()
@@ -4318,6 +4440,35 @@ class SettingsDialog(Adw.PreferencesDialog):
         appearance.add(self.language_row)
         app_page.add(appearance)
 
+        gui_updates = Adw.PreferencesGroup(
+            title=_("This GUI"),
+            description=_(
+                "Checks GitHub Releases for a newer Proton Drive Desktop build over HTTPS "
+                "(api.github.com / github.com only; no telemetry). "
+                "Separate from Account → CLI updates (official proton-drive)."
+            ),
+        )
+        self.gui_version_row = Adw.ActionRow(title=_("GUI version"), subtitle=__version__)
+        gui_updates.add(self.gui_version_row)
+        self.gui_update_row = Adw.ActionRow(
+            title=_("GUI updates"),
+            subtitle=_("Checking GitHub Releases…"),
+        )
+        self._gui_release_info: GuiReleaseInfo | None = None
+        self.gui_check_btn = Gtk.Button(label=_("Check"), valign=Gtk.Align.CENTER)
+        self.gui_check_btn.connect("clicked", self._check_gui_updates)
+        self.gui_open_btn = Gtk.Button(label=_("Open release"), valign=Gtk.Align.CENTER)
+        self.gui_open_btn.connect("clicked", self._open_gui_release)
+        self.gui_open_btn.set_visible(False)
+        self.gui_tarball_btn = Gtk.Button(label=_("Download source"), valign=Gtk.Align.CENTER)
+        self.gui_tarball_btn.connect("clicked", self._download_gui_tarball)
+        self.gui_tarball_btn.set_visible(False)
+        self.gui_update_row.add_suffix(self.gui_tarball_btn)
+        self.gui_update_row.add_suffix(self.gui_open_btn)
+        self.gui_update_row.add_suffix(self.gui_check_btn)
+        gui_updates.add(self.gui_update_row)
+        app_page.add(gui_updates)
+
         folders = Adw.PreferencesGroup(
             title=_("Downloads"),
             description=_("One-off downloads from the toolbar. This is not the always-on folder."),
@@ -4646,6 +4797,53 @@ class SettingsDialog(Adw.PreferencesDialog):
 
         window._bg(self._load_live, self._on_live, self._on_live_error)
         window._bg(self._verify_cli_checksum, self._on_cli_checksum, lambda *_: None)
+        window._bg(check_latest_gui_release, self._apply_gui_release, self._on_gui_release_error)
+
+    def _check_gui_updates(self, *_args) -> None:
+        self.gui_update_row.set_subtitle(_("Checking GitHub Releases…"))
+        self.window._bg(check_latest_gui_release, self._apply_gui_release, self._on_gui_release_error)
+
+    def _apply_gui_release(self, info: GuiReleaseInfo) -> None:
+        self._gui_release_info = info
+        self.gui_version_row.set_subtitle(__version__)
+        self.gui_update_row.set_subtitle(info.status_line)
+        self.gui_update_row.set_tooltip_text(info.raw)
+        self.gui_open_btn.set_visible(True)
+        self.gui_tarball_btn.set_visible(bool(info.update_available and info.tarball_url and info.sha256sums_url))
+
+    def _on_gui_release_error(self, exc: BaseException) -> None:
+        self._gui_release_info = None
+        self.gui_update_row.set_subtitle(str(exc)[:160])
+        self.gui_open_btn.set_visible(True)
+        self.gui_tarball_btn.set_visible(False)
+
+    def _open_gui_release(self, *_args) -> None:
+        info = self._gui_release_info
+        url = (info.html_url if info is not None else "") or GITHUB_RELEASES_URL
+        self.window.get_application()._open_url(url)
+
+    def _download_gui_tarball(self, *_args) -> None:
+        info = self._gui_release_info
+        if info is None or not info.tarball_url:
+            self.window._toast(_("No release tarball available"))
+            return
+        dest = download_folder()
+
+        def work() -> Path:
+            return download_release_tarball(info, dest)
+
+        def done(path: Path) -> None:
+            self.window._toast(_("Verified download saved to {path}").format(path=path))
+            subprocess.Popen(
+                ["xdg-open", str(path.parent)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+
+        def failed(exc: BaseException) -> None:
+            self.window._toast(str(exc)[:160])
+
+        self.window._bg(work, done, failed)
 
     def _verify_cli_checksum(self):
         return verify_proton_drive_binary()

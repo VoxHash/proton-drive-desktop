@@ -7,9 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.19.0] — 2026-11-29
+
 ### Added
 
+- **GUI updates** (Help → Check for GUI updates; Settings → Application → This GUI): query GitHub Releases over HTTPS, compare to local `__version__`, open the release page, or optionally download the source tarball after SHA-256 verify. Not silent auto-install; not Proton CLI updates. No custom CDN.
 - Opsec-safe README screenshots under `docs/images/` (empty Shared with me, Photos timeline, search/grid chrome with names redacted, Settings Account/Application); prior assets remain purged from history (1.15.3)
+
+### Fixed
+
+- About → Legal: use custom MIT license text so Adw no longer shows “See the The MIT License (MIT)”; copyright, no-warranty, VoxHash Technologies / Proton AG trademark, and GUI≠CLI messaging stay aligned with `LICENSE`
+
+### Changed
+
+- Packaging maintainer contact is `contact@voxhash.dev` (PKGBUILD, Debian `control.in`, deb changelog) instead of a private GitHub noreply address
 
 ## [1.18.2] — 2026-10-24
 
@@ -249,6 +260,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - First GTK4 GUI for Proton's official Drive CLI on Linux
 - Live account listing, upload/download, trash, new folder
 
+[1.19.0]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.0
 [1.18.2]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.18.2
 [1.18.1]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.18.1
 [1.18.0]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.18.0
