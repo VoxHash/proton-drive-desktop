@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Opsec-safe README screenshots under `docs/images/` (empty Shared with me, Photos timeline, search/grid chrome with names redacted, Settings Account/Application); prior assets remain purged from history (1.15.3)
+
 ## [1.18.2] — 2026-10-24
 
 ### Changed

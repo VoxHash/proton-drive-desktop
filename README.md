@@ -41,6 +41,42 @@ proton-drive-desktop
 
 Walkthroughs (Guided setup, sync pairs, pause, Activity): [docs/examples/example-02.md](docs/examples/example-02.md).
 
+## Screenshots
+
+Opsec-safe UI captures (account email, home paths, and real Drive names redacted). Earlier screenshot assets were purged from git history in 1.15.3; this set is curated for README only.
+
+![Shared with me empty state](docs/images/screenshot-shared-empty.png)
+
+*Shared with me — empty invitations list*
+
+![Photos timeline](docs/images/screenshot-photos-timeline.png)
+
+*Photos — date albums (no pixel previews)*
+
+![Search and filter chrome](docs/images/screenshot-search.png)
+
+*Deep search / filter chrome (names redacted)*
+
+![Grid view](docs/images/screenshot-grid-view.png)
+
+*My files grid view (names redacted)*
+
+![Settings Account](docs/images/screenshot-settings-account.png)
+
+*Settings → Account — CLI version, storage quota probe, sign out*
+
+![Settings Application downloads](docs/images/screenshot-settings-application.png)
+
+*Settings → Application — language, downloads, parallel transfers, drag toggles*
+
+![Settings sync pairs](docs/images/screenshot-settings-sync.png)
+
+*Settings → Application — sync pairs and startup*
+
+![Settings CLI path and takeout](docs/images/screenshot-settings-cli-path.png)
+
+*Settings → Account — CLI path and account takeout*
+
 ## Installation
 
 This is a Python GTK wrapper. It does **not** ship Proton’s CLI binary. The GUI talks to a system `proton-drive` on `PATH`.
