@@ -29,6 +29,11 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.19.3" date="2026-12-05">
+      <description>
+        <p>Sidebar shows the signed-in email again (footer stays email-free). Single-file transfers no longer stack a second “N items” title under the listing count; the progress bar owns filename and percent. Upload toolbar uses folder-upload-symbolic (download twin, arrow up).</p>
+      </description>
+    </release>
     <release version="1.19.2" date="2026-12-05">
       <description>
         <p>Remove account email from the footer and sidebar (Settings Account still shows it). Shorten transfer strip titles to item counts. Keep the file list interactive during uploads with in-flight placeholder rows and quiet listing refresh after each successful upload. Upload toolbar uses document-send-symbolic instead of the floppy-disk save icon.</p>

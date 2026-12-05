@@ -160,9 +160,12 @@ def _item_count(count: int) -> str:
     return ngettext("{count} item", "{count} items", count).format(count=count)
 
 
-def sidebar_account_text(*, signed_in: bool) -> str:
-    """Sidebar account affordance — never the raw email (Settings shows email)."""
-    return _("Account") if signed_in else _("Not signed in")
+def sidebar_account_text(*, signed_in: bool, email: str = "") -> str:
+    """Sidebar account line: signed-in email (footer stays email-free)."""
+    if not signed_in:
+        return _("Not signed in")
+    text = (email or "").strip()
+    return text if text else _("Signed in")
 
 
 def listing_status_extra(*, invitation_count: int = 0, photos_timeline_count: int | None = None) -> str:
@@ -450,12 +453,16 @@ def transfer_strip_label(
 ) -> str:
     """Left transfer-strip label: queue/job summary without duplicating bar percent.
 
-    For a single active job the progress bar owns the percent caption. When more
-    than one transfer runs, append the latest progress detail so the strip still
-    identifies which job updated.
+    For a single active job the progress bar owns filename/percent — leave the
+    left label empty so it does not stack a second "{n} items" under the footer
+    listing count. When more than one transfer runs, show the queue summary and
+    append the latest progress detail so the strip still identifies which job
+    updated.
     """
+    if active_count <= 1:
+        return ""
     label = queue_message or ""
-    if active_count > 1 and progress is not None:
+    if progress is not None:
         detail = progress.status_text()
         if detail:
             return f"{label} — {detail}" if label else detail
@@ -1097,7 +1104,7 @@ class DriveWindow(Adw.ApplicationWindow):
         self.copy_btn: Gtk.Button | None = None
         for icon, tip, handler, key in (
             ("folder-new-symbolic", _("New folder"), self._new_folder, "new_folder_btn"),
-            ("document-send-symbolic", _("Upload"), self._upload, None),
+            ("folder-upload-symbolic", _("Upload"), self._upload, None),
             ("folder-download-symbolic", download_action_tooltip(), self._download, None),
             ("edit-delete-symbolic", _("Delete permanently"), self._delete_permanently, "delete_permanently_btn"),
             ("user-trash-full-symbolic", _("Empty trash"), self._empty_trash, "empty_trash_btn"),
@@ -1624,13 +1631,22 @@ class DriveWindow(Adw.ApplicationWindow):
     def _on_transfer_queue_changed(self, snap: QueueSnapshot) -> bool:
         if snap.total_count > 0:
             # Strip label only — keep listing status; progress bar owns percent text.
-            self.transfer_label.set_text(self._transfer_status_message(snap.primary, snap))
+            self.transfer_label.set_text(
+                transfer_strip_label(
+                    self._transfer_status_message(snap.primary, snap),
+                    active_count=snap.active_count,
+                )
+            )
         self._sync_transfer_action_buttons(snap)
         return False
 
     def _on_transfer_started(self, job: TransferJob, snap: QueueSnapshot) -> bool:
-        message = self._transfer_status_message(job, snap)
-        self.transfer_label.set_text(message)
+        self.transfer_label.set_text(
+            transfer_strip_label(
+                self._transfer_status_message(job, snap),
+                active_count=snap.active_count,
+            )
+        )
         self.progress_bar.set_fraction(0.0)
         self.progress_bar.set_text("")
         self.progress_bar.set_visible(False)
@@ -2059,7 +2075,9 @@ class DriveWindow(Adw.ApplicationWindow):
                     break
         if email:
             self.email = email
-        self.account_label.set_text(sidebar_account_text(signed_in=bool(self.email)))
+        self.account_label.set_text(
+            sidebar_account_text(signed_in=bool(self.email), email=self.email)
+        )
         self._listing_status_extra = (
             listing_status_extra(photos_timeline_count=len(timeline)) if kind == "root" else ""
         )
@@ -2096,7 +2114,9 @@ class DriveWindow(Adw.ApplicationWindow):
         email = account_email(nodes)
         if email:
             self.email = email
-        self.account_label.set_text(sidebar_account_text(signed_in=bool(self.email)))
+        self.account_label.set_text(
+            sidebar_account_text(signed_in=bool(self.email), email=self.email)
+        )
         for invite in invitations:
             uid = invitation_uid(invite)
             node = dict(invite)
@@ -2864,8 +2884,12 @@ class DriveWindow(Adw.ApplicationWindow):
             return
         parent = self.current_path
         names = [Path(p).name for p in paths if Path(p).name]
-        # Short strip title: "{n} items" (progress bar owns percent / filename).
-        label = _item_count(len(paths))
+        # Job label is for multi-job strip only; single-file strip stays empty (bar owns %).
+        label = names[0] if len(names) == 1 else ngettext(
+            "Uploading {count} file",
+            "Uploading {count} files",
+            len(paths),
+        ).format(count=len(paths))
         photos = self.section == "/photos"
 
         def runner(on_progress):
@@ -2901,7 +2925,11 @@ class DriveWindow(Adw.ApplicationWindow):
             self._download_item(downloadable[0])
             return
         dest = str(download_folder())
-        label = _item_count(len(downloadable))
+        label = ngettext(
+            "Downloading {count} file",
+            "Downloading {count} files",
+            len(downloadable),
+        ).format(count=len(downloadable))
         photo = self.section == "/photos" or all(item.kind == "photo" for item in downloadable)
         remotes = [item.path for item in downloadable]
 
@@ -5258,7 +5286,9 @@ class SettingsDialog(Adw.PreferencesDialog):
         email = payload.get("email") or ""
         if email:
             self.window.email = email
-            self.window.account_label.set_text(sidebar_account_text(signed_in=True))
+            self.window.account_label.set_text(
+                sidebar_account_text(signed_in=True, email=email)
+            )
         self.email_row.set_subtitle(email or _("Not signed in"))
         self._apply_quota_probe(bool(payload.get("quota_available")))
         info = payload.get("version")

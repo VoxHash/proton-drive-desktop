@@ -19,3 +19,12 @@ Installed as: io.github.voxhash.ProtonDriveDesktop
   data/icons/hicolor/scalable/apps/io.github.voxhash.ProtonDriveDesktop.svg
   data/icons/hicolor/<size>/apps/io.github.voxhash.ProtonDriveDesktop.png
 (Previous AppStream/desktop ID was io.github.voxhash.ProtonDriveLinux.)
+
+Toolbar upload glyph (not Proton artwork)
+-----------------------------------------
+Adwaita ships folder-download-symbolic but not folder-upload-symbolic.
+  data/icons/hicolor/scalable/actions/folder-upload-symbolic.svg
+  data/icons/hicolor/scalable/places/folder-upload-symbolic.svg
+Original geometry mirrors /usr/share/icons/Adwaita/symbolic/places/folder-download-symbolic.svg
+with the arrow inverted upward (same bottom tray). Public-domain-style symbolic
+path adapted for this app; not Proton AG IP.

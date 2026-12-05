@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.19.3] — 2026-12-05
+
+### Fixed
+
+- Sidebar shows the signed-in email again (footer remains email-free: item counts / transfer status only)
+- Single-file transfer strip no longer stacks a second `{n} items` title under the listing footer; progress bar keeps filename + percent + Cancel
+- Upload toolbar icon is `folder-upload-symbolic` (same tray style as Download, arrow up), shipped under `data/icons` because Adwaita omits the upload twin
+
 ## [1.19.2] — 2026-12-05
 
 ### Fixed
@@ -282,6 +290,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - First GTK4 GUI for Proton's official Drive CLI on Linux
 - Live account listing, upload/download, trash, new folder
 
+[1.19.3]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.3
 [1.19.2]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.2
 [1.19.1]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.1
 [1.19.0]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.0

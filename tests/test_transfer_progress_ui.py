@@ -18,10 +18,11 @@ from proton_drive_desktop.cli import TransferProgress  # noqa: E402
 
 def test_single_job_label_omits_percent() -> None:
     progress = TransferProgress(percent=29.42, name="clip.mp4", size_label="1.61 GiB")
+    # Single active job: left strip stays empty so it does not stack under footer "{n} items".
     label = transfer_strip_label("clip.mp4", progress=progress, active_count=1)
-    assert label == "clip.mp4"
-    assert "29.42" not in label
-    assert "%" not in label
+    assert label == ""
+    assert transfer_strip_label("1 item", progress=progress, active_count=1) == ""
+
 
 
 def test_single_job_bar_owns_percent() -> None:
