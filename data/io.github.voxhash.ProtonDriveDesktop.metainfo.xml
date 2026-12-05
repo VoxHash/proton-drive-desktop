@@ -29,6 +29,11 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.19.6" date="2026-12-05">
+      <description>
+        <p>Add in-app browse history (session-only). Mouse Back/Forward and Alt+Left/Right walk history; Alt+Up goes to the parent folder (Nautilus-style). No OS-level mouse remapping.</p>
+      </description>
+    </release>
     <release version="1.19.5" date="2026-12-05">
       <description>
         <p>Move transfer progress into the left sidebar (under Account / CLI status) so the file list is not covered. Add keyboard shortcuts for existing browse/transfer actions and mouse Back / middle-click. Footer still shows item counts only.</p>

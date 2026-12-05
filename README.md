@@ -18,7 +18,7 @@ Not affiliated with Proton AG. The app/tray icon is Proton’s official Drive ma
 - Share and invitations from the UI (`proton-drive sharing` / `invitation list`)
 - Upload, download, new folder, rename, copy, move, trash, restore, delete permanently, empty trash
 - Parallel toolbar transfers (default 2 concurrent official CLI processes; Settings 1–4) while browsing; progress strip in the left sidebar (footer keeps `N items`)
-- Keyboard shortcuts for browse / transfer actions (Ctrl+F, F5, Alt+Left, Ctrl+Shift+N, Ctrl+U, Ctrl+Shift+S, Ctrl+1/2, …) and mouse Back / middle-click — see [docs/usage.md](docs/usage.md#keyboard--mouse)
+- Keyboard shortcuts for browse / transfer actions (Ctrl+F, F5, Alt+Left/Right history, Alt+Up parent, Ctrl+Shift+N, Ctrl+U, Ctrl+Shift+S, Ctrl+1/2, …) and mouse Back / Forward / middle-click — see [docs/usage.md](docs/usage.md#keyboard--mouse)
 - Drag-in upload onto My files (**default ON**) and opt-in drag-out to a file manager (**default OFF**) — independent Settings toggles
 - Cleaner toolbar; item actions (rename/copy/move/share/trash/properties) on right-click
 - Deep name search across My files / Shared via official `filesystem list` walk (cancelable; no content index)

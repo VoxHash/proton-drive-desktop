@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.19.6] — 2026-12-05
+
+### Added
+
+- In-app browse history (session-only back + forward stacks of remote path / section / crumbs; never persisted to disk)
+- Mouse Forward (X11/Wayland button 9) → history forward; mouse Back (button 8) → history back
+- Alt+Right → history forward
+
+### Changed
+
+- Nautilus-style navigation: Alt+Left / toolbar Back / mouse Back = history back; Alt+Up = parent folder (1.19.5 bound Alt+Left to go-up)
+
 ## [1.19.5] — 2026-12-05
 
 ### Changed
@@ -308,6 +320,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - First GTK4 GUI for Proton's official Drive CLI on Linux
 - Live account listing, upload/download, trash, new folder
 
+[1.19.6]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.6
 [1.19.5]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.5
 [1.19.4]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.4
 [1.19.3]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.3

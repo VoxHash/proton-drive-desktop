@@ -29,7 +29,9 @@ Shortcuts map only to existing window actions (no clipboard dumps of paths/email
 | Delete / Backspace | Trash / restore (section-aware) |
 | Escape | Close search (or cancel deep search); if search is closed, cancel active transfer |
 | F5 / Ctrl+R | Refresh listing |
-| Alt+Left / Alt+Up | Go up (parent crumb) |
+| Alt+Left | History back (Nautilus-style; was go-up in 1.19.5) |
+| Alt+Right | History forward |
+| Alt+Up | Go up (parent crumb) |
 | Ctrl+Shift+N | New folder / album |
 | Ctrl+U | Upload |
 | Ctrl+Shift+S | Download selected |
@@ -37,7 +39,7 @@ Shortcuts map only to existing window actions (no clipboard dumps of paths/email
 | Ctrl+Shift+Escape | Cancel active transfer |
 | Ctrl+, / F1 / Ctrl+Q | Settings / Help / Quit (app menu) |
 
-**Mouse:** Back (button 8) goes up like Alt+Left. Middle-click opens the item under the pointer. Forward (button 9) is not bound — this app has breadcrumb “up” only, not a browser-style forward stack. Extra gaming-mouse profiles and xbindkeys are out of scope.
+**Mouse:** Back (button 8) and Forward (button 9) walk the in-app browse history (same as Alt+Left / Alt+Right). Middle-click opens the item under the pointer. History is session-only (remote paths in RAM; not written to disk). Parent folder remains Alt+Up or the breadcrumb trail. Gaming-mouse vendor profiles, OpenRGB, and xbindkeys are out of scope — standard GDK Back/Forward buttons are enough.
 
 **Photos** lists albums from `proton-drive album list` above the capture-date timeline. New album (the folder-new toolbar button in Photos) runs `album create`. Rename an album with the toolbar, F2, or right-click (`album update -n`). Delete album asks for confirmation then runs `album delete -s` (photos stay in the timeline). Open a day, select a photo, then Copy / Add to album (`album add-photo` with `/photos/{uid}`). Inside an album, Remove from album or the trash button runs `album remove-photo`.
 

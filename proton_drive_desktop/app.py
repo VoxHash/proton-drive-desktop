@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+from dataclasses import dataclass
 from pathlib import Path
 
 import gi
@@ -146,10 +147,12 @@ _LINK_ROLES = ("viewer", "editor")
 # trash-section empty+delete-permanent / login. Item actions (rename, copy, move,
 # share, open, trash, properties) are right-click only — see ROADMAP.
 
-# GDK4 only names primary/middle/secondary. On Linux, button 8 is Back (go-up);
-# button 9 is Forward — skipped here (breadcrumb trail has no forward history).
+# GDK4 only names primary/middle/secondary. On Linux, button 8 is Back and
+# button 9 is Forward (X11/Wayland; gaming mice that emit standard buttons work).
 _GDK_BUTTON_BACK = 8
 _GDK_BUTTON_FORWARD = 9
+# Session-only browse history bound (paths/view state in RAM; never written to disk).
+_NAV_HISTORY_MAX = 64
 
 
 def _sections() -> tuple[tuple[str, str, str], ...]:
@@ -346,16 +349,68 @@ def key_requests_trash(keyval: int) -> bool:
 def mouse_button_action(button: int) -> str | None:
     """Map a mouse button to a supported action name, or None if unused.
 
-    ``go-up`` — X11/Wayland Back (button 8), same as Alt+Left / toolbar Back.
+    ``history-back`` — X11/Wayland Back (button 8), same as Alt+Left / toolbar Back.
+    ``history-forward`` — X11/Wayland Forward (button 9), same as Alt+Right.
     ``open`` — middle click opens the item under the pointer.
-    Forward (button 9) is intentionally unmapped: this app only walks up the
-    breadcrumb trail and has no forward history stack.
+    Parent folder remains Alt+Up (separate from history, Nautilus-style).
     """
     if int(button) == _GDK_BUTTON_BACK:
-        return "go-up"
+        return "history-back"
+    if int(button) == _GDK_BUTTON_FORWARD:
+        return "history-forward"
     if int(button) == int(Gdk.BUTTON_MIDDLE):
         return "open"
     return None
+
+
+@dataclass(frozen=True)
+class BrowseLocation:
+    """One in-memory browse position (section + remote path + crumb trail)."""
+
+    section: str
+    path: str
+    crumbs: tuple[tuple[str, str], ...]
+
+    def crumb_list(self) -> list[tuple[str, str]]:
+        return list(self.crumbs)
+
+
+class NavigationHistory:
+    """Session-only back/forward stacks for folder browsing (never persisted)."""
+
+    def __init__(self, max_entries: int = _NAV_HISTORY_MAX) -> None:
+        self._back: list[BrowseLocation] = []
+        self._forward: list[BrowseLocation] = []
+        self._max = max(1, int(max_entries))
+
+    def can_go_back(self) -> bool:
+        return bool(self._back)
+
+    def can_go_forward(self) -> bool:
+        return bool(self._forward)
+
+    def record_navigation(self, previous: BrowseLocation) -> None:
+        """User left *previous*; push it onto back and clear forward (browser semantics)."""
+        self._back.append(previous)
+        if len(self._back) > self._max:
+            del self._back[: len(self._back) - self._max]
+        self._forward.clear()
+
+    def go_back(self, current: BrowseLocation) -> BrowseLocation | None:
+        if not self._back:
+            return None
+        self._forward.append(current)
+        if len(self._forward) > self._max:
+            del self._forward[: len(self._forward) - self._max]
+        return self._back.pop()
+
+    def go_forward(self, current: BrowseLocation) -> BrowseLocation | None:
+        if not self._forward:
+            return None
+        self._back.append(current)
+        if len(self._back) > self._max:
+            del self._back[: len(self._back) - self._max]
+        return self._forward.pop()
 
 
 def context_click_selection_action(*, already_selected: bool, ctrl_held: bool) -> str:
@@ -989,6 +1044,7 @@ class DriveWindow(Adw.ApplicationWindow):
         self.section = section_for_path(restored)
         self.current_path = restored
         self.crumbs: list[tuple[str, str]] = crumbs_for_path(restored)
+        self._nav_history = NavigationHistory()
         self._pending_path_restore = self.current_path != self.section
         self.busy = False
         self.email = ""
@@ -1148,7 +1204,8 @@ class DriveWindow(Adw.ApplicationWindow):
             icon_name="go-previous-symbolic",
             tooltip_text=_("Back (Alt+Left)"),
         )
-        self.back_btn.connect("clicked", lambda *_: self._go_up())
+        self.back_btn.connect("clicked", lambda *_: self._history_back())
+        self.back_btn.set_sensitive(False)
         header.pack_start(self.back_btn)
 
         self.search_btn = Gtk.ToggleButton(
@@ -1321,6 +1378,9 @@ class DriveWindow(Adw.ApplicationWindow):
             back_click = Gtk.GestureClick(button=_GDK_BUTTON_BACK)
             back_click.connect("pressed", self._on_mouse_back)
             view.add_controller(back_click)
+            forward_click = Gtk.GestureClick(button=_GDK_BUTTON_FORWARD)
+            forward_click.connect("pressed", self._on_mouse_forward)
+            view.add_controller(forward_click)
             # Nautilus-style: rubberband steals button1 from DragSource. Disable it
             # while pressing a row/cell so opt-in drag-out can claim the sequence.
             item_press = Gtk.GestureClick(button=Gdk.BUTTON_PRIMARY)
@@ -1335,10 +1395,13 @@ class DriveWindow(Adw.ApplicationWindow):
             drag.connect("drag-begin", self._on_drag_out_begin)
             drag.connect("drag-end", self._on_drag_out_end)
             view.add_controller(drag)
-        # Window-level Back mouse button when focus is outside the file list.
+        # Window-level Back/Forward mouse buttons when focus is outside the file list.
         win_back = Gtk.GestureClick(button=_GDK_BUTTON_BACK)
         win_back.connect("pressed", self._on_mouse_back)
         self.add_controller(win_back)
+        win_forward = Gtk.GestureClick(button=_GDK_BUTTON_FORWARD)
+        win_forward.connect("pressed", self._on_mouse_forward)
+        self.add_controller(win_forward)
         self._item_popover: Gtk.Popover | None = None
         self._sort_columns: dict[str, Gtk.ColumnViewColumn] = {}
         self._list_sort_persist_source = 0
@@ -1388,6 +1451,8 @@ class DriveWindow(Adw.ApplicationWindow):
             "find": self._toggle_search,
             "refresh": lambda *_: self.reload(),
             "go-up": lambda *_: self._go_up(),
+            "history-back": lambda *_: self._history_back(),
+            "history-forward": lambda *_: self._history_forward(),
             "new-folder": self._new_folder,
             "upload": self._upload,
             "download": self._download,
@@ -1405,9 +1470,13 @@ class DriveWindow(Adw.ApplicationWindow):
             return
         # Match common Linux file-manager / Drive client bindings; avoid fighting
         # GTK dialog Escape and system Ctrl+Q / Ctrl+, / F1 (app-level).
+        # Nautilus-style: Alt+Left/Right = history; Alt+Up = parent (1.19.5 had
+        # Alt+Left as go-up — documented as changed in 1.19.6).
         application.set_accels_for_action("win.find", ["<Primary>f"])
         application.set_accels_for_action("win.refresh", ["F5", "<Primary>r"])
-        application.set_accels_for_action("win.go-up", ["<Alt>Left", "<Alt>Up"])
+        application.set_accels_for_action("win.history-back", ["<Alt>Left"])
+        application.set_accels_for_action("win.history-forward", ["<Alt>Right"])
+        application.set_accels_for_action("win.go-up", ["<Alt>Up"])
         application.set_accels_for_action("win.new-folder", ["<Primary><Shift>n"])
         application.set_accels_for_action("win.upload", ["<Primary>u"])
         application.set_accels_for_action("win.download", ["<Primary><Shift>s"])
@@ -1960,34 +2029,89 @@ class DriveWindow(Adw.ApplicationWindow):
     def _on_version_error(self, exc: BaseException) -> None:
         self.version_label.set_text(str(exc)[:120])
 
+    def _snapshot_location(self) -> BrowseLocation:
+        return BrowseLocation(
+            section=self.section,
+            path=self.current_path,
+            crumbs=tuple(self.crumbs),
+        )
+
+    def _sync_sidebar_selection(self, section: str) -> None:
+        """Select the sidebar row for *section* without activating (no history push)."""
+        index = 0
+        row = self.side_list.get_row_at_index(0)
+        while row is not None:
+            if getattr(row, "path", None) == section:
+                self.side_list.select_row(row)
+                return
+            index += 1
+            row = self.side_list.get_row_at_index(index)
+
+    def _update_nav_buttons(self) -> None:
+        self.back_btn.set_sensitive(self._nav_history.can_go_back())
+
+    def _apply_browse_location(self, location: BrowseLocation) -> None:
+        """Restore a snapshot without recording history (used by back/forward)."""
+        self.section = location.section
+        self.current_path = location.path
+        self.crumbs = location.crumb_list()
+        self._pending_path_restore = False
+        self._persist_last_path()
+        self._sync_sidebar_selection(location.section)
+        self.reload()
+
+    def _navigate_user(
+        self,
+        *,
+        section: str,
+        path: str,
+        crumbs: list[tuple[str, str]],
+    ) -> None:
+        """User-driven navigation: push previous onto back stack, clear forward."""
+        destination = BrowseLocation(section=section, path=path, crumbs=tuple(crumbs))
+        current = self._snapshot_location()
+        if destination == current:
+            return
+        self._nav_history.record_navigation(current)
+        self._apply_browse_location(destination)
+
+    def _history_back(self) -> None:
+        target = self._nav_history.go_back(self._snapshot_location())
+        if target is None:
+            return
+        self._apply_browse_location(target)
+
+    def _history_forward(self) -> None:
+        target = self._nav_history.go_forward(self._snapshot_location())
+        if target is None:
+            return
+        self._apply_browse_location(target)
+
     def _on_section(self, _list, row) -> None:
         path = getattr(row, "path", "/my-files")
         labels = {p: n for n, p, _ in _sections()}
-        self.section = path
-        self.current_path = path
-        self.crumbs = [(labels.get(path, path), path)]
-        self._pending_path_restore = False
-        self._persist_last_path()
-        self.reload()
+        crumbs = [(labels.get(path, path), path)]
+        self._navigate_user(section=path, path=path, crumbs=crumbs)
 
     def _go_up(self) -> None:
         if len(self.crumbs) < 2:
             return
-        self.crumbs.pop()
-        self.current_path = self.crumbs[-1][1]
-        self._pending_path_restore = False
-        self._persist_last_path()
-        self.reload()
+        trimmed = list(self.crumbs[:-1])
+        self._navigate_user(
+            section=self.section,
+            path=trimmed[-1][1],
+            crumbs=trimmed,
+        )
 
     def _go_breadcrumb(self, index: int) -> None:
         trimmed = crumbs_after_navigate(self.crumbs, index)
         if trimmed is None:
             return
-        self.crumbs = trimmed
-        self.current_path = self.crumbs[-1][1]
-        self._pending_path_restore = False
-        self._persist_last_path()
-        self.reload()
+        self._navigate_user(
+            section=self.section,
+            path=trimmed[-1][1],
+            crumbs=trimmed,
+        )
 
     def _clear_breadcrumb_box(self) -> None:
         child = self.breadcrumb_box.get_first_child()
@@ -2050,7 +2174,7 @@ class DriveWindow(Adw.ApplicationWindow):
         else:
             self._set_busy(True, _("Reading {path}").format(path=path))
         self._rebuild_breadcrumbs()
-        self.back_btn.set_sensitive(len(self.crumbs) > 1)
+        self._update_nav_buttons()
         in_trash = self.section == "/trash"
         in_photos = self.section == "/photos"
         if self.delete_permanently_btn is not None:
@@ -2460,11 +2584,9 @@ class DriveWindow(Adw.ApplicationWindow):
         )
 
     def _navigate_into(self, item: DriveItem) -> None:
-        self.crumbs.append((item.name, item.path))
-        self.current_path = item.path
-        self._pending_path_restore = False
-        self._persist_last_path()
-        self.reload()
+        crumbs = list(self.crumbs)
+        crumbs.append((item.name, item.path))
+        self._navigate_user(section=self.section, path=item.path, crumbs=crumbs)
 
     def _open_file_locally(self, item: DriveItem) -> None:
         """Download if needed into the download folder, then launch the local file."""
@@ -2554,10 +2676,16 @@ class DriveWindow(Adw.ApplicationWindow):
         return False
 
     def _on_mouse_back(self, *_args) -> None:
-        """X11/Wayland mouse Back (button 8) → parent folder, like Alt+Left."""
-        if mouse_button_action(_GDK_BUTTON_BACK) != "go-up":
+        """X11/Wayland mouse Back (button 8) → history back, like Alt+Left."""
+        if mouse_button_action(_GDK_BUTTON_BACK) != "history-back":
             return
-        self._go_up()
+        self._history_back()
+
+    def _on_mouse_forward(self, *_args) -> None:
+        """X11/Wayland mouse Forward (button 9) → history forward, like Alt+Right."""
+        if mouse_button_action(_GDK_BUTTON_FORWARD) != "history-forward":
+            return
+        self._history_forward()
 
     def _on_middle_click(self, gesture, _n_press, x, y) -> None:
         """Middle-click opens the item under the pointer (same as Enter / Open)."""
