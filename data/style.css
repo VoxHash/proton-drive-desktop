@@ -53,6 +53,16 @@ headerbar,
   margin: 4px 10px 8px 10px;
 }
 
+/* Narrow sidebar stack: filename + bar + Cancel under Account / CLI status. */
+.sidebar-transfer {
+  margin: 0 4px 4px 4px;
+  padding: 6px 8px;
+}
+
+.sidebar-transfer progressbar {
+  min-width: 120px;
+}
+
 .search-chrome {
   background: alpha(#1c1b24, 0.75);
   border-bottom: 1px solid alpha(#ffffff, 0.06);

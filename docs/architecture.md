@@ -6,7 +6,7 @@ No Proton API is reimplemented. When Proton ships a Linux Drive app, this GUI sh
 
 ## Transfers and native helpers
 
-Toolbar upload/download jobs go through `TransferQueue` (default **2** parallel owned CLI processes; Settings → Parallel transfers clamps to 1–4). Each job is one `proton-drive filesystem upload|download` (or photo) process tree; Cancel kills every active owned tree. Listing and navigation use separate short-lived `run()` calls on background threads and do **not** take over the file list while transfers run (bottom transfer strip).
+Toolbar upload/download jobs go through `TransferQueue` (default **2** parallel owned CLI processes; Settings → Parallel transfers clamps to 1–4). Each job is one `proton-drive filesystem upload|download` (or photo) process tree; Cancel kills every active owned tree. Listing and navigation use separate short-lived `run()` calls on background threads and do **not** take over the file list while transfers run (sidebar transfer strip under Account / CLI status).
 
 Official CLI 0.9.x keeps shared SQLite caches under `~/.cache/proton-drive-cli` (WAL). Concurrent CLI processes are best-effort and subject to Proton fair-use limits; use concurrency **1** if the CLI reports lock/busy errors.
 

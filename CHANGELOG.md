@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.19.5] — 2026-12-05
+
+### Changed
+
+- Active transfer UI (filename + progress + Cancel / Clear queue) moves to the **bottom of the left sidebar** under Account / CLI / always-on status; the main file list no longer hosts a full-width transfer strip. Window footer still shows `N items` only (no email in transfer chrome; filenames still truncate ~22 chars)
+
+### Added
+
+- Keyboard shortcuts for real window actions: Ctrl+F search, Ctrl+A select all, F5 / Ctrl+R refresh, Alt+Left / Alt+Up go up, Ctrl+Shift+N new folder, Ctrl+U upload, Ctrl+Shift+S download, Ctrl+1 list / Ctrl+2 grid, Ctrl+Shift+Escape cancel transfer (Escape still closes search first, then cancels an active transfer). Enter / F2 / Delete|Backspace unchanged on the file list
+- Mouse: Back button (X11/Wayland button 8) goes up; middle-click opens the item under the pointer. Forward (button 9) skipped — no forward history stack
+
 ## [1.19.4] — 2026-12-05
 
 ### Fixed
@@ -297,6 +308,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - First GTK4 GUI for Proton's official Drive CLI on Linux
 - Live account listing, upload/download, trash, new folder
 
+[1.19.5]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.5
 [1.19.4]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.4
 [1.19.3]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.3
 [1.19.2]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.2

@@ -146,6 +146,11 @@ _LINK_ROLES = ("viewer", "editor")
 # trash-section empty+delete-permanent / login. Item actions (rename, copy, move,
 # share, open, trash, properties) are right-click only — see ROADMAP.
 
+# GDK4 only names primary/middle/secondary. On Linux, button 8 is Back (go-up);
+# button 9 is Forward — skipped here (breadcrumb trail has no forward history).
+_GDK_BUTTON_BACK = 8
+_GDK_BUTTON_FORWARD = 9
+
 
 def _sections() -> tuple[tuple[str, str, str], ...]:
     return (
@@ -336,6 +341,21 @@ def collect_staged_paths(staging: Path) -> list[Path]:
 def key_requests_trash(keyval: int) -> bool:
     """True when Delete / KP_Delete / Backspace should run toolbar Trash."""
     return keyval in (Gdk.KEY_Delete, Gdk.KEY_KP_Delete, Gdk.KEY_BackSpace)
+
+
+def mouse_button_action(button: int) -> str | None:
+    """Map a mouse button to a supported action name, or None if unused.
+
+    ``go-up`` — X11/Wayland Back (button 8), same as Alt+Left / toolbar Back.
+    ``open`` — middle click opens the item under the pointer.
+    Forward (button 9) is intentionally unmapped: this app only walks up the
+    breadcrumb trail and has no forward history stack.
+    """
+    if int(button) == _GDK_BUTTON_BACK:
+        return "go-up"
+    if int(button) == int(Gdk.BUTTON_MIDDLE):
+        return "open"
+    return None
 
 
 def context_click_selection_action(*, already_selected: bool, ctrl_held: bool) -> str:
@@ -1071,11 +1091,43 @@ class DriveWindow(Adw.ApplicationWindow):
             wrap=True,
             margin_start=16,
             margin_end=16,
-            margin_bottom=16,
+            margin_bottom=8,
             css_classes=["dim-label"],
         )
         side_box.append(self.sync_label)
         sidebar_toolbar.set_content(side_box)
+
+        # Transfer progress lives at the bottom of the left sidebar (under Account /
+        # CLI / always-on status) so the main file list is not covered by a strip.
+        self.transfer_bar = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=6,
+            margin_start=10,
+            margin_end=10,
+            margin_top=6,
+            margin_bottom=10,
+            visible=False,
+            css_classes=["transfer-strip", "sidebar-transfer"],
+        )
+        self.transfer_label = Gtk.Label(
+            xalign=0,
+            hexpand=True,
+            wrap=True,
+            wrap_mode=Pango.WrapMode.WORD_CHAR,
+            css_classes=["dim-label"],
+        )
+        self.progress_bar = Gtk.ProgressBar(show_text=True, hexpand=True, visible=False)
+        transfer_actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        self.cancel_transfer_btn = Gtk.Button(label=_("Cancel transfer"), visible=False, hexpand=True)
+        self.cancel_transfer_btn.connect("clicked", self._cancel_active_transfer)
+        self.clear_queue_btn = Gtk.Button(label=_("Clear queue"), visible=False, hexpand=True)
+        self.clear_queue_btn.connect("clicked", self._clear_transfer_queue)
+        transfer_actions.append(self.cancel_transfer_btn)
+        transfer_actions.append(self.clear_queue_btn)
+        self.transfer_bar.append(self.transfer_label)
+        self.transfer_bar.append(self.progress_bar)
+        self.transfer_bar.append(transfer_actions)
+        sidebar_toolbar.add_bottom_bar(self.transfer_bar)
         split.set_sidebar(sidebar_page)
 
         content_page = Adw.NavigationPage(title=_("Files"))
@@ -1092,7 +1144,10 @@ class DriveWindow(Adw.ApplicationWindow):
         header.set_title_widget(self.breadcrumb_box)
         self._rebuild_breadcrumbs()
 
-        self.back_btn = Gtk.Button(icon_name="go-previous-symbolic", tooltip_text=_("Back"))
+        self.back_btn = Gtk.Button(
+            icon_name="go-previous-symbolic",
+            tooltip_text=_("Back (Alt+Left)"),
+        )
         self.back_btn.connect("clicked", lambda *_: self._go_up())
         header.pack_start(self.back_btn)
 
@@ -1119,12 +1174,17 @@ class DriveWindow(Adw.ApplicationWindow):
         self.new_folder_btn: Gtk.Button | None = None
         self.copy_btn: Gtk.Button | None = None
         for icon, tip, handler, key in (
-            ("folder-new-symbolic", _("New folder"), self._new_folder, "new_folder_btn"),
-            ("folder-upload-symbolic", _("Upload"), self._upload, None),
-            ("folder-download-symbolic", download_action_tooltip(), self._download, None),
+            ("folder-new-symbolic", _("New folder (Ctrl+Shift+N)"), self._new_folder, "new_folder_btn"),
+            ("folder-upload-symbolic", _("Upload (Ctrl+U)"), self._upload, None),
+            (
+                "folder-download-symbolic",
+                _("{tip} (Ctrl+Shift+S)").format(tip=download_action_tooltip()),
+                self._download,
+                None,
+            ),
             ("edit-delete-symbolic", _("Delete permanently"), self._delete_permanently, "delete_permanently_btn"),
             ("user-trash-full-symbolic", _("Empty trash"), self._empty_trash, "empty_trash_btn"),
-            ("view-refresh-symbolic", _("Refresh"), lambda *_: self.reload(), None),
+            ("view-refresh-symbolic", _("Refresh (F5)"), lambda *_: self.reload(), None),
         ):
             btn = Gtk.Button(icon_name=icon, tooltip_text=tip)
             btn.connect("clicked", handler)
@@ -1197,37 +1257,7 @@ class DriveWindow(Adw.ApplicationWindow):
         )
         content_toolbar.add_top_bar(self.search_bar)
 
-        # Persistent transfer strip above the footer: browsing stays on the file
-        # list while CLI jobs run. Item count lives in the bottom status bar only.
-        self.transfer_bar = Gtk.Box(
-            orientation=Gtk.Orientation.HORIZONTAL,
-            spacing=10,
-            margin_start=12,
-            margin_end=12,
-            margin_top=6,
-            margin_bottom=6,
-            visible=False,
-            css_classes=["transfer-strip"],
-        )
-        self.transfer_label = Gtk.Label(
-            xalign=0,
-            hexpand=True,
-            ellipsize=Pango.EllipsizeMode.END,
-            css_classes=["dim-label"],
-        )
-        self.progress_bar = Gtk.ProgressBar(show_text=True, width_request=220, hexpand=True, visible=False)
-        self.cancel_transfer_btn = Gtk.Button(label=_("Cancel transfer"), visible=False)
-        self.cancel_transfer_btn.connect("clicked", self._cancel_active_transfer)
-        self.clear_queue_btn = Gtk.Button(label=_("Clear queue"), visible=False)
-        self.clear_queue_btn.connect("clicked", self._clear_transfer_queue)
-        self.transfer_bar.append(self.transfer_label)
-        self.transfer_bar.append(self.progress_bar)
-        self.transfer_bar.append(self.cancel_transfer_btn)
-        self.transfer_bar.append(self.clear_queue_btn)
-        content_toolbar.add_bottom_bar(self.transfer_bar)
-
-        # Window footer (bottom-most bar): listing item count stays here when idle
-        # and during transfers — never stacked into the transfer strip.
+        # Window footer: listing item count only (transfers use the sidebar strip).
         self.status = Gtk.Label(
             xalign=0,
             margin_start=16,
@@ -1285,6 +1315,12 @@ class DriveWindow(Adw.ApplicationWindow):
             right_click = Gtk.GestureClick(button=Gdk.BUTTON_SECONDARY)
             right_click.connect("pressed", self._on_item_context)
             view.add_controller(right_click)
+            middle_click = Gtk.GestureClick(button=Gdk.BUTTON_MIDDLE)
+            middle_click.connect("pressed", self._on_middle_click)
+            view.add_controller(middle_click)
+            back_click = Gtk.GestureClick(button=_GDK_BUTTON_BACK)
+            back_click.connect("pressed", self._on_mouse_back)
+            view.add_controller(back_click)
             # Nautilus-style: rubberband steals button1 from DragSource. Disable it
             # while pressing a row/cell so opt-in drag-out can claim the sequence.
             item_press = Gtk.GestureClick(button=Gdk.BUTTON_PRIMARY)
@@ -1299,6 +1335,10 @@ class DriveWindow(Adw.ApplicationWindow):
             drag.connect("drag-begin", self._on_drag_out_begin)
             drag.connect("drag-end", self._on_drag_out_end)
             view.add_controller(drag)
+        # Window-level Back mouse button when focus is outside the file list.
+        win_back = Gtk.GestureClick(button=_GDK_BUTTON_BACK)
+        win_back.connect("pressed", self._on_mouse_back)
+        self.add_controller(win_back)
         self._item_popover: Gtk.Popover | None = None
         self._sort_columns: dict[str, Gtk.ColumnViewColumn] = {}
         self._list_sort_persist_source = 0
@@ -1335,14 +1375,46 @@ class DriveWindow(Adw.ApplicationWindow):
         drop.connect("drop", self._on_files_dropped)
         self.stack.add_controller(drop)
 
-        find = Gio.SimpleAction.new("find", None)
-        find.connect("activate", self._toggle_search)
-        self.add_action(find)
-        application = self.get_application()
-        if application is not None:
-            application.set_accels_for_action("win.find", ["<Primary>f"])
+        self._install_window_shortcuts()
 
         self._bg(self.cli.version_info, self._on_version, self._on_version_error)
+
+    def _install_window_shortcuts(self) -> None:
+        """Bind Gio actions to existing window methods (file-manager style).
+
+        Only maps real toolbar/context actions. Skips secrets/clipboard dumps.
+        """
+        actions: dict[str, object] = {
+            "find": self._toggle_search,
+            "refresh": lambda *_: self.reload(),
+            "go-up": lambda *_: self._go_up(),
+            "new-folder": self._new_folder,
+            "upload": self._upload,
+            "download": self._download,
+            "view-list": lambda *_: self._apply_view_mode("list"),
+            "view-grid": lambda *_: self._apply_view_mode("grid"),
+            "cancel-transfer": self._cancel_active_transfer,
+            "select-all": lambda *_: self.selection.select_all(),
+        }
+        for name, handler in actions.items():
+            action = Gio.SimpleAction.new(name, None)
+            action.connect("activate", handler)
+            self.add_action(action)
+        application = self.get_application()
+        if application is None:
+            return
+        # Match common Linux file-manager / Drive client bindings; avoid fighting
+        # GTK dialog Escape and system Ctrl+Q / Ctrl+, / F1 (app-level).
+        application.set_accels_for_action("win.find", ["<Primary>f"])
+        application.set_accels_for_action("win.refresh", ["F5", "<Primary>r"])
+        application.set_accels_for_action("win.go-up", ["<Alt>Left", "<Alt>Up"])
+        application.set_accels_for_action("win.new-folder", ["<Primary><Shift>n"])
+        application.set_accels_for_action("win.upload", ["<Primary>u"])
+        application.set_accels_for_action("win.download", ["<Primary><Shift>s"])
+        application.set_accels_for_action("win.view-list", ["<Primary>1"])
+        application.set_accels_for_action("win.view-grid", ["<Primary>2"])
+        application.set_accels_for_action("win.cancel-transfer", ["<Primary><Shift>Escape"])
+        application.set_accels_for_action("win.select-all", ["<Primary>a"])
 
     def _add_column(self, title: str, setup, bind, expand: bool = False, width: int = 0) -> Gtk.ColumnViewColumn:
         factory = Gtk.SignalListItemFactory()
@@ -1519,13 +1591,13 @@ class DriveWindow(Adw.ApplicationWindow):
             self.grid.set_model(self.selection)
             self.files_scrolled.set_child(self.grid)
             self.view_btn.set_icon_name("view-list-symbolic")
-            self.view_btn.set_tooltip_text(_("List view"))
+            self.view_btn.set_tooltip_text(_("List view (Ctrl+1)"))
         else:
             self.grid.set_model(None)
             self.column.set_model(self.selection)
             self.files_scrolled.set_child(self.column)
             self.view_btn.set_icon_name("view-grid-symbolic")
-            self.view_btn.set_tooltip_text(_("Grid view"))
+            self.view_btn.set_tooltip_text(_("Grid view (Ctrl+2)"))
         if persist:
             cfg = load_config()
             cfg["view_mode"] = mode
@@ -2476,7 +2548,24 @@ class DriveWindow(Adw.ApplicationWindow):
             if self.search_bar.get_search_mode():
                 self._on_stop_search()
                 return True
+            if self.transfers.snapshot().active_count > 0:
+                self._cancel_active_transfer()
+                return True
         return False
+
+    def _on_mouse_back(self, *_args) -> None:
+        """X11/Wayland mouse Back (button 8) → parent folder, like Alt+Left."""
+        if mouse_button_action(_GDK_BUTTON_BACK) != "go-up":
+            return
+        self._go_up()
+
+    def _on_middle_click(self, gesture, _n_press, x, y) -> None:
+        """Middle-click opens the item under the pointer (same as Enter / Open)."""
+        if mouse_button_action(Gdk.BUTTON_MIDDLE) != "open":
+            return
+        view = gesture.get_widget() or self._active_files_view()
+        self._select_files_at_pointer(view, x, y, additive=False)
+        self._open_selected()
 
     def _context_action_button(
         self,

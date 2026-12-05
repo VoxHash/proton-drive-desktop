@@ -67,7 +67,9 @@ def test_uploading_row_icon_and_open_intent() -> None:
 
 def test_upload_toolbar_icon_is_folder_upload() -> None:
     text = (ROOT / "proton_drive_desktop" / "app.py").read_text(encoding="utf-8")
-    assert '("folder-upload-symbolic", _("Upload")' in text or "(\"folder-upload-symbolic\", _(\"Upload\")" in text
+    assert '("folder-upload-symbolic", _("Upload (Ctrl+U)")' in text or (
+        "(\"folder-upload-symbolic\", _(\"Upload (Ctrl+U)\")" in text
+    )
     assert '("document-send-symbolic", _("Upload")' not in text
     assert "(\"document-send-symbolic\", _(\"Upload\")" not in text
     assert '("document-save-symbolic", _("Upload")' not in text
@@ -75,14 +77,15 @@ def test_upload_toolbar_icon_is_folder_upload() -> None:
     assert svg.is_file()
 
 
-def test_status_footer_is_below_transfer_strip() -> None:
-    """Adw.ToolbarView stacks bottom bars in add order; status must be last (window footer)."""
+def test_transfer_strip_lives_in_sidebar() -> None:
+    """Active transfers pin under Account/CLI in the left sidebar; footer stays item count."""
     text = (ROOT / "proton_drive_desktop" / "app.py").read_text(encoding="utf-8")
-    transfer_pos = text.find("content_toolbar.add_bottom_bar(self.transfer_bar)")
-    status_pos = text.find("content_toolbar.add_bottom_bar(self.status)")
-    assert transfer_pos != -1
-    assert status_pos != -1
-    assert transfer_pos < status_pos
+    assert "sidebar_toolbar.add_bottom_bar(self.transfer_bar)" in text
+    assert "content_toolbar.add_bottom_bar(self.transfer_bar)" not in text
+    assert "content_toolbar.add_bottom_bar(self.status)" in text
+    assert 'css_classes=["transfer-strip", "sidebar-transfer"]' in text or (
+        '"transfer-strip", "sidebar-transfer"' in text
+    )
 
 
 if __name__ == "__main__":
@@ -93,5 +96,5 @@ if __name__ == "__main__":
     test_pending_upload_names_missing()
     test_uploading_row_icon_and_open_intent()
     test_upload_toolbar_icon_is_folder_upload()
-    test_status_footer_is_below_transfer_strip()
+    test_transfer_strip_lives_in_sidebar()
     print("upload UI polish checks passed")

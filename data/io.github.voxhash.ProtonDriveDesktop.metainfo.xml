@@ -29,6 +29,11 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.19.5" date="2026-12-05">
+      <description>
+        <p>Move transfer progress into the left sidebar (under Account / CLI status) so the file list is not covered. Add keyboard shortcuts for existing browse/transfer actions and mouse Back / middle-click. Footer still shows item counts only.</p>
+      </description>
+    </release>
     <release version="1.19.4" date="2026-12-05">
       <description>
         <p>Move the folder item count into the window footer bar (below the transfer strip). Truncate long transfer filenames in the progress bar to about 20–25 characters while keeping percent and size.</p>
