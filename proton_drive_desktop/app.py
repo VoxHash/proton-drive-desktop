@@ -160,6 +160,30 @@ def _item_count(count: int) -> str:
     return ngettext("{count} item", "{count} items", count).format(count=count)
 
 
+def sidebar_account_text(*, signed_in: bool) -> str:
+    """Sidebar account affordance — never the raw email (Settings shows email)."""
+    return _("Account") if signed_in else _("Not signed in")
+
+
+def listing_status_extra(*, invitation_count: int = 0, photos_timeline_count: int | None = None) -> str:
+    """Footer status suffix without account email."""
+    if photos_timeline_count is not None:
+        return ngettext("{count} photo", "{count} photos", photos_timeline_count).format(
+            count=photos_timeline_count
+        )
+    if invitation_count > 0:
+        return ngettext("{count} invitation", "{count} invitations", invitation_count).format(
+            count=invitation_count
+        )
+    return ""
+
+
+def pending_upload_names_missing(existing_names: set[str] | frozenset[str], pending_names: set[str] | frozenset[str] | list[str]) -> list[str]:
+    """Basenames still in-flight and not yet present in the live listing."""
+    existing = {str(n) for n in existing_names}
+    return sorted(str(n) for n in pending_names if str(n) and str(n) not in existing)
+
+
 def listing_name_matches(name: str, query: str) -> bool:
     """Case-insensitive substring match for in-list folder filtering (Ctrl+F)."""
     needle = query.strip().casefold()
@@ -168,8 +192,8 @@ def listing_name_matches(name: str, query: str) -> bool:
     return needle in name.casefold()
 
 
-_NON_DOWNLOADABLE_KINDS = frozenset({"day", "album", "invitation"})
-_NON_MOVABLE_KINDS = frozenset({"invitation", "day", "album"})
+_NON_DOWNLOADABLE_KINDS = frozenset({"day", "album", "invitation", "uploading"})
+_NON_MOVABLE_KINDS = frozenset({"invitation", "day", "album", "uploading"})
 
 
 def is_downloadable_kind(kind: str) -> bool:
@@ -729,6 +753,8 @@ def file_type_icon(*, kind: str, name: str = "", media_type: str = "") -> str:
     kind_l = (kind or "").lower()
     if kind_l == "folder":
         return "folder"
+    if kind_l == "uploading":
+        return "emblem-synchronizing-symbolic"
     if kind_l == "invitation":
         return "mail-unread-symbolic"
     if kind_l in ("day", "album"):
@@ -838,6 +864,7 @@ def format_item_type(kind: str) -> str:
         "album": _("Album"),
         "day": _("Day"),
         "invitation": _("Invitation"),
+        "uploading": _("Uploading"),
     }
     if key in labels:
         return labels[key]
@@ -936,6 +963,8 @@ class DriveWindow(Adw.ApplicationWindow):
         self._deep_search_active = False
         self._deep_search_hits: list[DeepSearchHit] = []
         self._window_persist_source = 0
+        # parent remote path → basenames still uploading (real queue state)
+        self._upload_pending: dict[str, set[str]] = {}
         self._view_mode = normalize_view_mode(cfg.get("view_mode"))
         self.set_icon_name(APP_ICON_NAME)
         self._init_transfer_queue()
@@ -1068,7 +1097,7 @@ class DriveWindow(Adw.ApplicationWindow):
         self.copy_btn: Gtk.Button | None = None
         for icon, tip, handler, key in (
             ("folder-new-symbolic", _("New folder"), self._new_folder, "new_folder_btn"),
-            ("document-save-symbolic", _("Upload"), self._upload, None),
+            ("document-send-symbolic", _("Upload"), self._upload, None),
             ("folder-download-symbolic", download_action_tooltip(), self._download, None),
             ("edit-delete-symbolic", _("Delete permanently"), self._delete_permanently, "delete_permanently_btn"),
             ("user-trash-full-symbolic", _("Empty trash"), self._empty_trash, "empty_trash_btn"),
@@ -1396,7 +1425,12 @@ class DriveWindow(Adw.ApplicationWindow):
             )
         )
         label.set_text(item.name)
-        label.set_tooltip_text(item.path)
+        if item.kind == "uploading":
+            label.add_css_class("dim-label")
+            label.set_tooltip_text(_("Uploading…"))
+        else:
+            label.remove_css_class("dim-label")
+            label.set_tooltip_text(item.path)
         box._drive_item = item
 
     def _grid_setup(self, _factory, list_item) -> None:
@@ -1440,7 +1474,12 @@ class DriveWindow(Adw.ApplicationWindow):
             )
         )
         label.set_text(item.name)
-        label.set_tooltip_text(item.path)
+        if item.kind == "uploading":
+            label.add_css_class("dim-label")
+            label.set_tooltip_text(_("Uploading…"))
+        else:
+            label.remove_css_class("dim-label")
+            label.set_tooltip_text(item.path)
         box._drive_item = item
 
     def _active_files_view(self) -> Gtk.Widget:
@@ -1520,6 +1559,8 @@ class DriveWindow(Adw.ApplicationWindow):
         item: DriveItem = list_item.get_item()
         if item.kind == "folder":
             text = _("Folder")
+        elif item.kind == "uploading":
+            text = _("Uploading…")
         elif item.kind == "invitation":
             text = member_role(item.node).title()
         elif item.kind == "day":
@@ -1636,11 +1677,17 @@ class DriveWindow(Adw.ApplicationWindow):
             self._toast(_("Saved to {folder}").format(folder=result))
         elif job.kind in ("upload", "photo_upload"):
             self._toast(_("Upload finished"))
+            # Merge listing as soon as each upload job succeeds (do not wait for full queue drain).
+            if not self.busy:
+                self.reload(quiet=True)
         self._sync_transfer_action_buttons(snap)
         return False
 
     def _on_transfer_error(self, job: TransferJob, exc: BaseException, snap: QueueSnapshot) -> bool:
         self._sync_transfer_action_buttons(snap)
+        if job.kind in ("upload", "photo_upload"):
+            self._forget_upload_pending(job.target_path, job.item_names)
+            self._sync_upload_placeholders_into_store()
         if job.kind == "drag_out":
             self._on_drag_out_stage_failed(exc)
         if isinstance(exc, TransferCancelled):
@@ -1650,6 +1697,7 @@ class DriveWindow(Adw.ApplicationWindow):
             self._transfer_fatal = True
             self.transfers.clear_pending()
             self.transfers.cancel_active()
+            self._upload_pending.clear()
             self._fail(exc)
             return False
         if job.kind != "drag_out":
@@ -1664,9 +1712,9 @@ class DriveWindow(Adw.ApplicationWindow):
         folder = self._last_download_folder
         self._last_download_folder = None
         self._sync_transfer_action_buttons()
-        # Refresh listing without blocking navigation on a full-page busy overlay for transfers.
+        # Quiet refresh — keep the file list interactive (transfer strip already drained).
         if not self.busy:
-            self.reload()
+            self.reload(quiet=True)
         if folder:
             subprocess.Popen(["xdg-open", folder], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return False
@@ -1680,13 +1728,86 @@ class DriveWindow(Adw.ApplicationWindow):
     def _clear_transfer_queue(self, *_args) -> None:
         cleared = self.transfers.clear_pending()
         if cleared:
-            self._toast(ngettext("Cleared {count} queued transfer", "Cleared {count} queued transfers", cleared).format(count=cleared))
+            # Keep placeholders only for still-active upload jobs.
+            snap = self.transfers.snapshot()
+            active_names: dict[str, set[str]] = {}
+            for job in snap.active:
+                if job.kind in ("upload", "photo_upload") and job.target_path and job.item_names:
+                    active_names.setdefault(job.target_path, set()).update(job.item_names)
+            self._upload_pending = {path: set(names) for path, names in active_names.items() if names}
+            self._sync_upload_placeholders_into_store()
+            self._toast(
+                ngettext("Cleared {count} queued transfer", "Cleared {count} queued transfers", cleared).format(
+                    count=cleared
+                )
+            )
         self._sync_transfer_action_buttons()
 
-    def _enqueue_transfer(self, kind: str, label: str, runner) -> None:
+    def _register_upload_pending(self, parent: str, names: list[str] | tuple[str, ...]) -> None:
+        if not parent or not names:
+            return
+        bucket = self._upload_pending.setdefault(parent, set())
+        bucket.update(str(n) for n in names if str(n))
+
+    def _forget_upload_pending(self, parent: str, names: list[str] | tuple[str, ...] | set[str]) -> None:
+        if not parent or parent not in self._upload_pending:
+            return
+        bucket = self._upload_pending[parent]
+        for name in names:
+            bucket.discard(str(name))
+        if not bucket:
+            del self._upload_pending[parent]
+
+    def _sync_upload_placeholders_into_store(self) -> None:
+        """Ensure in-flight upload basenames appear as dimmed rows in the current folder."""
+        pending = set(self._upload_pending.get(self.current_path) or set())
+        real_names: set[str] = set()
+        kept_placeholders: set[str] = set()
+        remove_idx: list[int] = []
+        for i in range(self.store.get_n_items()):
+            item = self.store.get_item(i)
+            if not isinstance(item, DriveItem):
+                continue
+            if item.kind == "uploading":
+                if item.name not in pending:
+                    remove_idx.append(i)
+                else:
+                    kept_placeholders.add(item.name)
+            else:
+                real_names.add(item.name)
+        for i in reversed(remove_idx):
+            self.store.remove(i)
+        # Names that landed as real listing rows leave the pending set.
+        landed = pending & real_names
+        if landed:
+            self._forget_upload_pending(self.current_path, landed)
+            pending = set(self._upload_pending.get(self.current_path) or set())
+        missing = pending_upload_names_missing(real_names | kept_placeholders, pending)
+        for name in missing:
+            node = {"type": "uploading", "name": name}
+            self.store.append(DriveItem(node, join_path(self.current_path, name)))
+        if missing and self.store.get_n_items() > 0:
+            self.stack.set_visible_child_name("list")
+            self._refresh_listing_status()
+
+    def _enqueue_transfer(
+        self,
+        kind: str,
+        label: str,
+        runner,
+        *,
+        target_path: str = "",
+        item_names: list[str] | tuple[str, ...] = (),
+    ) -> None:
         snap = self.transfers.snapshot()
         queued_behind = snap.total_count > 0
-        self.transfers.enqueue(kind, label, runner)
+        self.transfers.enqueue(
+            kind,
+            label,
+            runner,
+            target_path=target_path,
+            item_names=item_names,
+        )
         if queued_behind:
             slots = self.transfers.max_concurrency
             if snap.active_count >= slots:
@@ -1713,7 +1834,7 @@ class DriveWindow(Adw.ApplicationWindow):
             self.error_page.set_description(_("Use the same Proton browser login as the official CLI. Session is stored in the system keyring."))
             self.stack.set_visible_child_name("error")
             self.login_btn.set_visible(True)
-            self.account_label.set_text(_("Not signed in"))
+            self.account_label.set_text(sidebar_account_text(signed_in=False))
             if load_config().get("sync_enabled"):
                 notify_worker_failure(str(exc), auth_expired=True)
             return
@@ -1809,12 +1930,18 @@ class DriveWindow(Adw.ApplicationWindow):
             index += 1
             row = self.side_list.get_row_at_index(index)
 
-    def reload(self) -> None:
+    def reload(self, *, quiet: bool = False) -> None:
         path = self.current_path
         self._cancel_deep_search()
         self._deep_search_hits = []
         self._clear_search_query()
-        self._set_busy(True, _("Reading {path}").format(path=path))
+        # During transfers (or quiet refresh after upload), keep the file list interactive —
+        # the bottom transfer strip is the busy signal, not a full-page overlay.
+        transferring = self.transfers.snapshot().total_count > 0
+        if quiet or transferring:
+            pass
+        else:
+            self._set_busy(True, _("Reading {path}").format(path=path))
         self._rebuild_breadcrumbs()
         self.back_btn.set_sensitive(len(self.crumbs) > 1)
         in_trash = self.section == "/trash"
@@ -1932,7 +2059,11 @@ class DriveWindow(Adw.ApplicationWindow):
                     break
         if email:
             self.email = email
-        self.account_label.set_text(self.email or _("Signed in"))
+        self.account_label.set_text(sidebar_account_text(signed_in=bool(self.email)))
+        self._listing_status_extra = (
+            listing_status_extra(photos_timeline_count=len(timeline)) if kind == "root" else ""
+        )
+        self._sync_upload_placeholders_into_store()
         count = self.store.get_n_items()
         if count == 0:
             self.empty.set_title(_("No photos"))
@@ -1944,8 +2075,6 @@ class DriveWindow(Adw.ApplicationWindow):
         self.empty.set_title(_("This folder is empty"))
         self.empty.set_description(_("Upload files with the official Proton Drive CLI session on this machine."))
         self.stack.set_visible_child_name("list")
-        extra = ngettext("{count} photo", "{count} photos", len(timeline)).format(count=len(timeline)) if kind == "root" else (self.email or "Proton Drive")
-        self._listing_status_extra = extra
         self._refresh_listing_status()
 
     def _load_files(self, path: str) -> tuple[list, list]:
@@ -1967,7 +2096,7 @@ class DriveWindow(Adw.ApplicationWindow):
         email = account_email(nodes)
         if email:
             self.email = email
-        self.account_label.set_text(self.email or _("Signed in"))
+        self.account_label.set_text(sidebar_account_text(signed_in=bool(self.email)))
         for invite in invitations:
             uid = invitation_uid(invite)
             node = dict(invite)
@@ -1979,6 +2108,8 @@ class DriveWindow(Adw.ApplicationWindow):
         files = [n for n in nodes if n.get("type") != "folder"]
         for node in folders + files:
             self.store.append(DriveItem(node, join_path(self.current_path, node_name(node))))
+        self._listing_status_extra = listing_status_extra(invitation_count=len(invitations))
+        self._sync_upload_placeholders_into_store()
         count = self.store.get_n_items()
         if count == 0:
             if self.section == "/shared-with-me":
@@ -1991,16 +2122,11 @@ class DriveWindow(Adw.ApplicationWindow):
                 self.empty.set_title(_("This folder is empty"))
                 self.empty.set_description(_("Upload files with the official Proton Drive CLI session on this machine."))
             self.stack.set_visible_child_name("empty")
-            self._listing_status_extra = ""
             self.status.set_text(_item_count(0))
             return
         self.empty.set_title(_("This folder is empty"))
         self.empty.set_description(_("Upload files with the official Proton Drive CLI session on this machine."))
         self.stack.set_visible_child_name("list")
-        pending = ""
-        if invitations:
-            pending = _(" · {count} invitation(s)").format(count=len(invitations))
-        self._listing_status_extra = f"{self.email or 'Proton Drive'}{pending}"
         self._refresh_listing_status()
 
     def _filter_item(self, item: GObject.Object) -> bool:
@@ -2737,7 +2863,9 @@ class DriveWindow(Adw.ApplicationWindow):
         if not paths:
             return
         parent = self.current_path
-        label = ngettext("Uploading {count} item", "Uploading {count} items", len(paths)).format(count=len(paths))
+        names = [Path(p).name for p in paths if Path(p).name]
+        # Short strip title: "{n} items" (progress bar owns percent / filename).
+        label = _item_count(len(paths))
         photos = self.section == "/photos"
 
         def runner(on_progress):
@@ -2747,7 +2875,15 @@ class DriveWindow(Adw.ApplicationWindow):
                 self.cli.upload(paths, parent, on_progress=on_progress)
             return None
 
-        self._enqueue_transfer("photo_upload" if photos else "upload", label, runner)
+        self._register_upload_pending(parent, names)
+        self._sync_upload_placeholders_into_store()
+        self._enqueue_transfer(
+            "photo_upload" if photos else "upload",
+            label,
+            runner,
+            target_path=parent,
+            item_names=names,
+        )
 
     def _download(self, *_args) -> None:
         items = self._selected_items()
@@ -2765,9 +2901,7 @@ class DriveWindow(Adw.ApplicationWindow):
             self._download_item(downloadable[0])
             return
         dest = str(download_folder())
-        label = ngettext("Downloading {count} item", "Downloading {count} items", len(downloadable)).format(
-            count=len(downloadable)
-        )
+        label = _item_count(len(downloadable))
         photo = self.section == "/photos" or all(item.kind == "photo" for item in downloadable)
         remotes = [item.path for item in downloadable]
 
@@ -2788,8 +2922,11 @@ class DriveWindow(Adw.ApplicationWindow):
         if item.kind == "invitation":
             InvitationDialog(self, item).present()
             return
+        if item.kind == "uploading":
+            self._toast(_("This file is still uploading"))
+            return
         dest = str(download_folder())
-        label = _("Downloading {name}").format(name=item.name)
+        label = item.name
         photo = item.kind == "photo" or self.section == "/photos"
         remote = item.path
 
@@ -5121,7 +5258,7 @@ class SettingsDialog(Adw.PreferencesDialog):
         email = payload.get("email") or ""
         if email:
             self.window.email = email
-            self.window.account_label.set_text(email)
+            self.window.account_label.set_text(sidebar_account_text(signed_in=True))
         self.email_row.set_subtitle(email or _("Not signed in"))
         self._apply_quota_probe(bool(payload.get("quota_available")))
         info = payload.get("version")
@@ -5911,7 +6048,7 @@ class SettingsDialog(Adw.PreferencesDialog):
         def done(_ok) -> None:
             self.window.email = ""
             self.email_row.set_subtitle(_("Not signed in"))
-            self.window.account_label.set_text(_("Not signed in"))
+            self.window.account_label.set_text(sidebar_account_text(signed_in=False))
             self.window.reload()
             self.close()
 

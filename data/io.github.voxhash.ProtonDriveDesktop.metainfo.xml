@@ -29,6 +29,11 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.19.2" date="2026-12-05">
+      <description>
+        <p>Remove account email from the footer and sidebar (Settings Account still shows it). Shorten transfer strip titles to item counts. Keep the file list interactive during uploads with in-flight placeholder rows and quiet listing refresh after each successful upload. Upload toolbar uses document-send-symbolic instead of the floppy-disk save icon.</p>
+      </description>
+    </release>
     <release version="1.19.1" date="2026-12-05">
       <description>
         <p>Fix duplicate transfer progress text for a single upload (one strip label plus one progress bar). List view Name / Modified / Size headers sort the already-loaded listing client-side and remember the choice in gui.json; grid view follows the same order.</p>

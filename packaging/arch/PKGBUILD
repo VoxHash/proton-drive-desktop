@@ -1,6 +1,6 @@
 # Maintainer: VoxHash <contact@voxhash.dev>
 pkgname=proton-drive-desktop
-pkgver=1.19.1
+pkgver=1.19.2
 pkgrel=1
 pkgdesc='Unofficial GTK4 GUI for the official Proton Drive CLI'
 arch=(any)

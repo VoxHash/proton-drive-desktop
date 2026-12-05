@@ -38,6 +38,8 @@ class TransferJob:
     kind: str
     label: str
     runner: JobRunner
+    target_path: str = ""
+    item_names: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -107,9 +109,24 @@ class TransferQueue:
         with self._lock:
             return QueueSnapshot(tuple(self._active.values()), tuple(self._pending))
 
-    def enqueue(self, kind: str, label: str, runner: JobRunner) -> TransferJob:
+    def enqueue(
+        self,
+        kind: str,
+        label: str,
+        runner: JobRunner,
+        *,
+        target_path: str = "",
+        item_names: tuple[str, ...] | list[str] = (),
+    ) -> TransferJob:
         with self._lock:
-            job = TransferJob(self._next_id, kind, label, runner)
+            job = TransferJob(
+                self._next_id,
+                kind,
+                label,
+                runner,
+                target_path=str(target_path or ""),
+                item_names=tuple(item_names or ()),
+            )
             self._next_id += 1
             self._pending.append(job)
             snap = QueueSnapshot(tuple(self._active.values()), tuple(self._pending))

@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.19.2] — 2026-12-05
+
+### Fixed
+
+- Footer status no longer appends the account email (`N items` / transfer status only); sidebar shows **Account** instead of the address (Settings → Account still shows the live email)
+- Upload toolbar icon uses `document-send-symbolic` (send/upload) instead of the floppy-disk `document-save-symbolic`
+
+### Changed
+
+- Transfer strip titles use a short `{n} items` form instead of `Uploading {n} item(s)` / long download prefixes
+- While toolbar uploads run, listing reload stays quiet (no full-page busy overlay); in-flight basenames appear as dimmed **Uploading…** rows from the real transfer queue; each successful upload quietly refreshes/merges the current folder listing
+
 ## [1.19.1] — 2026-12-05
 
 ### Fixed
@@ -270,6 +282,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - First GTK4 GUI for Proton's official Drive CLI on Linux
 - Live account listing, upload/download, trash, new folder
 
+[1.19.2]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.2
 [1.19.1]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.1
 [1.19.0]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.0
 [1.18.2]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.18.2
