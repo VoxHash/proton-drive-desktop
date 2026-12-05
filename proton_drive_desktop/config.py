@@ -214,6 +214,8 @@ _DEFAULTS: dict[str, Any] = {
     "sync_pairs": [],
     "setup_completed": False,
     "view_mode": "list",
+    "list_sort_column": "name",
+    "list_sort_direction": "asc",
     "window_width": _DEFAULT_WINDOW_WIDTH,
     "window_height": _DEFAULT_WINDOW_HEIGHT,
     "window_maximized": False,
@@ -351,6 +353,10 @@ def load() -> dict[str, Any]:
     mirror_primary_pair_to_legacy(data, pairs)
     mode = str(data.get("view_mode") or "list").strip().lower()
     data["view_mode"] = "grid" if mode == "grid" else "list"
+    sort_col = str(data.get("list_sort_column") or "name").strip().lower()
+    data["list_sort_column"] = sort_col if sort_col in ("name", "modified", "size") else "name"
+    sort_dir = str(data.get("list_sort_direction") or "asc").strip().lower()
+    data["list_sort_direction"] = "desc" if sort_dir in ("desc", "descending", "down") else "asc"
     data["window_width"] = _normalize_window_dim(
         data.get("window_width"), _DEFAULT_WINDOW_WIDTH, minimum=400
     )

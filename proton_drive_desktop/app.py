@@ -360,6 +360,119 @@ def normalize_view_mode(value: object) -> str:
     return "grid" if str(value or "").strip().lower() == "grid" else "list"
 
 
+_LIST_SORT_COLUMNS = ("name", "modified", "size")
+_FOLDER_LIKE_KINDS = frozenset({"folder", "album", "day"})
+
+
+def normalize_list_sort_column(value: object) -> str:
+    """Return ``name``, ``modified``, or ``size`` for client-side listing sort."""
+    key = str(value or "").strip().lower()
+    return key if key in _LIST_SORT_COLUMNS else "name"
+
+
+def normalize_list_sort_direction(value: object) -> str:
+    """Return ``asc`` or ``desc`` for listing sort direction."""
+    raw = str(value or "").strip().lower()
+    if raw in ("desc", "descending", "down", "gtk_sort_descending", "1"):
+        return "desc"
+    return "asc"
+
+
+def compare_listing_items(
+    *,
+    a_kind: str,
+    a_name: str,
+    a_modified: str,
+    a_size: int | None,
+    b_kind: str,
+    b_name: str,
+    b_modified: str,
+    b_size: int | None,
+    column: str,
+) -> int:
+    """Compare two listing rows for client-side sort (folders/albums/days first)."""
+    a_folder = 0 if (a_kind or "").lower() in _FOLDER_LIKE_KINDS else 1
+    b_folder = 0 if (b_kind or "").lower() in _FOLDER_LIKE_KINDS else 1
+    if a_folder != b_folder:
+        return a_folder - b_folder
+    key = normalize_list_sort_column(column)
+    if key == "modified":
+        a_mod = (a_modified or "").strip()
+        b_mod = (b_modified or "").strip()
+        if a_mod != b_mod:
+            # Empty timestamps sort after real values.
+            if not a_mod:
+                return 1
+            if not b_mod:
+                return -1
+            return -1 if a_mod < b_mod else 1
+    elif key == "size":
+        a_sz = -1 if a_size is None else int(a_size)
+        b_sz = -1 if b_size is None else int(b_size)
+        if a_sz != b_sz:
+            return -1 if a_sz < b_sz else 1
+    a_nm = (a_name or "").casefold()
+    b_nm = (b_name or "").casefold()
+    if a_nm != b_nm:
+        return -1 if a_nm < b_nm else 1
+    return 0
+
+
+def transfer_strip_label(
+    queue_message: str,
+    *,
+    progress: TransferProgress | None = None,
+    active_count: int = 0,
+) -> str:
+    """Left transfer-strip label: queue/job summary without duplicating bar percent.
+
+    For a single active job the progress bar owns the percent caption. When more
+    than one transfer runs, append the latest progress detail so the strip still
+    identifies which job updated.
+    """
+    label = queue_message or ""
+    if active_count > 1 and progress is not None:
+        detail = progress.status_text()
+        if detail:
+            return f"{label} — {detail}" if label else detail
+    return label
+
+
+def transfer_progress_bar_caption(
+    progress: TransferProgress,
+    *,
+    active_count: int = 1,
+    pending_count: int = 0,
+) -> tuple[str | None, float | None]:
+    """Return ``(bar_text, fraction)`` for the single progress readout.
+
+    ``fraction`` is 0..1 when percent is known, 1.0 for a summary tick, or None
+    when the bar should stay hidden.
+    """
+    if progress.percent is not None:
+        fraction = max(0.0, min(1.0, progress.percent / 100.0))
+        label = f"{progress.percent:.1f}%"
+        if progress.name:
+            label = f"{progress.name} — {label}"
+        if progress.size_label:
+            label = f"{label} ({progress.size_label})"
+        if active_count > 1:
+            label = ngettext(
+                "{label} · {count} running",
+                "{label} · {count} running",
+                active_count,
+            ).format(label=label, count=active_count)
+        if pending_count:
+            label = _("{label} — {count} queued").format(label=label, count=pending_count)
+        return label, fraction
+    if progress.summary:
+        summary = progress.summary
+        if pending_count:
+            summary = _("{label} — {count} queued").format(label=summary, count=pending_count)
+        return summary, 1.0
+    return None, None
+
+
 _DEFAULT_WINDOW_WIDTH = 1180
 _DEFAULT_WINDOW_HEIGHT = 760
 _SECTION_ROOTS = ("/my-files", "/photos", "/shared-with-me", "/trash")
@@ -1095,7 +1208,8 @@ class DriveWindow(Adw.ApplicationWindow):
         self.files_scrolled = scrolled
         self.name_filter = Gtk.CustomFilter.new(self._filter_item)
         self.filtered_store = Gtk.FilterListModel(model=self.store, filter=self.name_filter)
-        self.selection = Gtk.MultiSelection.new(self.filtered_store)
+        self.sorted_store = Gtk.SortListModel(model=self.filtered_store)
+        self.selection = Gtk.MultiSelection.new(self.sorted_store)
         self.column = Gtk.ColumnView(show_column_separators=False, show_row_separators=True, enable_rubberband=True)
         self.column.connect("activate", self._on_activate)
         grid_factory = Gtk.SignalListItemFactory()
@@ -1131,9 +1245,32 @@ class DriveWindow(Adw.ApplicationWindow):
             drag.connect("drag-end", self._on_drag_out_end)
             view.add_controller(drag)
         self._item_popover: Gtk.Popover | None = None
-        self._add_column(_("Name"), self._name_setup, self._name_bind, expand=True)
-        self._add_column(_("Modified"), self._label_setup, self._modified_bind, width=170)
-        self._add_column(_("Size"), self._label_setup, self._size_bind, width=110)
+        self._sort_columns: dict[str, Gtk.ColumnViewColumn] = {}
+        self._list_sort_persist_source = 0
+        self._add_sortable_column(
+            "name",
+            _("Name"),
+            self._name_setup,
+            self._name_bind,
+            expand=True,
+        )
+        self._add_sortable_column(
+            "modified",
+            _("Modified"),
+            self._label_setup,
+            self._modified_bind,
+            width=170,
+        )
+        self._add_sortable_column(
+            "size",
+            _("Size"),
+            self._label_setup,
+            self._size_bind,
+            width=110,
+        )
+        self.sorted_store.set_sorter(self.column.get_sorter())
+        self.column.get_sorter().connect("changed", self._on_list_sort_changed)
+        self._restore_list_sort()
         self._apply_view_mode(self._view_mode, persist=False)
         self.stack.add_named(scrolled, "list")
         content_toolbar.set_content(self.stack)
@@ -1152,7 +1289,7 @@ class DriveWindow(Adw.ApplicationWindow):
 
         self._bg(self.cli.version_info, self._on_version, self._on_version_error)
 
-    def _add_column(self, title: str, setup, bind, expand: bool = False, width: int = 0) -> None:
+    def _add_column(self, title: str, setup, bind, expand: bool = False, width: int = 0) -> Gtk.ColumnViewColumn:
         factory = Gtk.SignalListItemFactory()
         factory.connect("setup", setup)
         factory.connect("bind", bind)
@@ -1160,6 +1297,81 @@ class DriveWindow(Adw.ApplicationWindow):
         if width:
             col.set_fixed_width(width)
         self.column.append_column(col)
+        return col
+
+    def _add_sortable_column(
+        self,
+        key: str,
+        title: str,
+        setup,
+        bind,
+        *,
+        expand: bool = False,
+        width: int = 0,
+    ) -> Gtk.ColumnViewColumn:
+        col = self._add_column(title, setup, bind, expand=expand, width=width)
+        col.set_sorter(Gtk.CustomSorter.new(self._make_listing_sorter(key)))
+        self._sort_columns[key] = col
+        return col
+
+    def _make_listing_sorter(self, column: str):
+        def _compare(a: GObject.Object, b: GObject.Object, _data=None) -> int:
+            if not isinstance(a, DriveItem) or not isinstance(b, DriveItem):
+                return 0
+            return compare_listing_items(
+                a_kind=a.kind,
+                a_name=a.name,
+                a_modified=a.modified,
+                a_size=a.size,
+                b_kind=b.kind,
+                b_name=b.name,
+                b_modified=b.modified,
+                b_size=b.size,
+                column=column,
+            )
+
+        return _compare
+
+    def _restore_list_sort(self) -> None:
+        cfg = load_config()
+        key = normalize_list_sort_column(cfg.get("list_sort_column"))
+        direction = normalize_list_sort_direction(cfg.get("list_sort_direction"))
+        col = self._sort_columns.get(key) or self._sort_columns.get("name")
+        if col is None:
+            return
+        order = Gtk.SortType.DESCENDING if direction == "desc" else Gtk.SortType.ASCENDING
+        self.column.sort_by_column(col, order)
+
+    def _on_list_sort_changed(self, *_args) -> None:
+        if self._list_sort_persist_source:
+            GLib.source_remove(self._list_sort_persist_source)
+        self._list_sort_persist_source = GLib.timeout_add(350, self._persist_list_sort)
+
+    def _persist_list_sort(self) -> bool:
+        self._list_sort_persist_source = 0
+        sorter = self.column.get_sorter()
+        if not isinstance(sorter, Gtk.ColumnViewSorter):
+            return False
+        primary = sorter.get_primary_sort_column()
+        if primary is None:
+            return False
+        key = "name"
+        for name, col in self._sort_columns.items():
+            if col is primary:
+                key = name
+                break
+        direction = (
+            "desc"
+            if sorter.get_primary_sort_order() == Gtk.SortType.DESCENDING
+            else "asc"
+        )
+        cfg = load_config()
+        if cfg.get("list_sort_column") == key and cfg.get("list_sort_direction") == direction:
+            return False
+        cfg["list_sort_column"] = key
+        cfg["list_sort_direction"] = direction
+        save_config(cfg)
+        return False
 
     def _label_setup(self, _factory, list_item) -> None:
         list_item.set_child(Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END))
@@ -1370,16 +1582,14 @@ class DriveWindow(Adw.ApplicationWindow):
 
     def _on_transfer_queue_changed(self, snap: QueueSnapshot) -> bool:
         if snap.total_count > 0:
-            text = self._transfer_status_message(snap.primary, snap)
-            self.transfer_label.set_text(text)
-            self.status.set_text(text)
+            # Strip label only — keep listing status; progress bar owns percent text.
+            self.transfer_label.set_text(self._transfer_status_message(snap.primary, snap))
         self._sync_transfer_action_buttons(snap)
         return False
 
     def _on_transfer_started(self, job: TransferJob, snap: QueueSnapshot) -> bool:
         message = self._transfer_status_message(job, snap)
         self.transfer_label.set_text(message)
-        self.status.set_text(message)
         self.progress_bar.set_fraction(0.0)
         self.progress_bar.set_text("")
         self.progress_bar.set_visible(False)
@@ -1390,40 +1600,23 @@ class DriveWindow(Adw.ApplicationWindow):
         state = snap if snap is not None else self.transfers.snapshot()
         if state.total_count == 0:
             return False
-        text = progress.status_text()
-        if text:
-            if state.active_count > 1 or state.pending_count:
-                text = self._transfer_status_message(state.primary, state)
-                detail = progress.status_text()
-                if detail:
-                    text = f"{text} — {detail}"
-            self.transfer_label.set_text(text)
-            self.status.set_text(text)
-        if progress.percent is not None:
-            fraction = max(0.0, min(1.0, progress.percent / 100.0))
+        # One label (queue/job) + one bar caption — never mirror percent onto status.
+        self.transfer_label.set_text(
+            transfer_strip_label(
+                self._transfer_status_message(state.primary, state),
+                progress=progress,
+                active_count=state.active_count,
+            )
+        )
+        bar_text, fraction = transfer_progress_bar_caption(
+            progress,
+            active_count=state.active_count,
+            pending_count=state.pending_count,
+        )
+        if fraction is not None:
             self.progress_bar.set_visible(True)
             self.progress_bar.set_fraction(fraction)
-            label = f"{progress.percent:.1f}%"
-            if progress.name:
-                label = f"{progress.name} — {label}"
-            if progress.size_label:
-                label = f"{label} ({progress.size_label})"
-            if state.active_count > 1:
-                label = ngettext(
-                    "{label} · {count} running",
-                    "{label} · {count} running",
-                    state.active_count,
-                ).format(label=label, count=state.active_count)
-            if state.pending_count:
-                label = _("{label} — {count} queued").format(label=label, count=state.pending_count)
-            self.progress_bar.set_text(label)
-        elif progress.summary:
-            self.progress_bar.set_visible(True)
-            self.progress_bar.set_fraction(1.0)
-            summary = progress.summary
-            if state.pending_count:
-                summary = _("{label} — {count} queued").format(label=summary, count=state.pending_count)
-            self.progress_bar.set_text(summary)
+            self.progress_bar.set_text(bar_text or "")
         self._sync_transfer_action_buttons(state)
         return False
 
@@ -1502,7 +1695,6 @@ class DriveWindow(Adw.ApplicationWindow):
                 self._toast(_("Started in parallel: {label}").format(label=label))
         self.transfer_bar.set_visible(True)
         self.transfer_label.set_text(label)
-        self.status.set_text(label)
 
     def _bg(self, fn, then, err=None):
         def work():

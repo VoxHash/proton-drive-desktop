@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.19.1] — 2026-12-05
+
+### Fixed
+
+- Single-file uploads no longer stack duplicate progress captions: the transfer strip keeps one job/queue label and one progress-bar percent (status bar is not mirrored with the same percent string)
+
+### Added
+
+- Clickable list headers for **Name** / **Modified** / **Size**: client-side sort of the already-loaded listing only (no new CLI APIs). Preference stored in `gui.json` as `list_sort_column` / `list_sort_direction`. Grid view uses the same sorted model; folders/albums/days stay first
+
 ## [1.19.0] — 2026-11-29
 
 ### Added
@@ -260,6 +270,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - First GTK4 GUI for Proton's official Drive CLI on Linux
 - Live account listing, upload/download, trash, new folder
 
+[1.19.1]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.1
 [1.19.0]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.0
 [1.18.2]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.18.2
 [1.18.1]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.18.1

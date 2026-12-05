@@ -29,6 +29,11 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.19.1" date="2026-12-05">
+      <description>
+        <p>Fix duplicate transfer progress text for a single upload (one strip label plus one progress bar). List view Name / Modified / Size headers sort the already-loaded listing client-side and remember the choice in gui.json; grid view follows the same order.</p>
+      </description>
+    </release>
     <release version="1.19.0" date="2026-11-29">
       <description>
         <p>About → Legal shows the full MIT text (fixes Adw “See the The MIT License” wording) with VoxHash Technologies copyright and Proton AG trademark disclaimer. Settings and Help can check GitHub Releases for a newer GUI over HTTPS and open the release page or download a checksum-verified source tarball — separate from official CLI updates. No custom CDN; no silent auto-install.</p>
