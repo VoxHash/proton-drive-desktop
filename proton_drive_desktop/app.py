@@ -126,6 +126,7 @@ from .systemd_sync import (
 )
 from .tray import StatusNotifierTray
 from .transfer_queue import QueueSnapshot, TransferJob, TransferQueue
+from .upload_ignore import prepare_upload_paths
 from .deep_search import (
     DEEP_SEARCH_SCOPE_CURRENT,
     DEEP_SEARCH_SCOPE_FILTER,
@@ -3129,11 +3130,36 @@ class DriveWindow(Adw.ApplicationWindow):
         photos = self.section == "/photos"
 
         def runner(on_progress):
-            if photos:
-                self.cli.photo_upload(paths, on_progress=on_progress)
-            else:
-                self.cli.upload(paths, parent, on_progress=on_progress)
-            return None
+            prepared = prepare_upload_paths(paths)
+            try:
+                if prepared.skipped_count > 0:
+                    skipped = prepared.skipped_count
+
+                    def _toast_skipped(count: int = skipped) -> bool:
+                        self._toast(
+                            ngettext(
+                                "Skipping {count} ignored path",
+                                "Skipping {count} ignored paths",
+                                count,
+                            ).format(count=count)
+                        )
+                        return False
+
+                    GLib.idle_add(_toast_skipped)
+                if prepared.empty:
+                    def _toast_empty() -> bool:
+                        self._toast(_("Nothing to upload (all paths ignored)"))
+                        return False
+
+                    GLib.idle_add(_toast_empty)
+                    return None
+                if photos:
+                    self.cli.photo_upload(prepared.upload_paths, on_progress=on_progress)
+                else:
+                    self.cli.upload(prepared.upload_paths, parent, on_progress=on_progress)
+                return None
+            finally:
+                prepared.cleanup()
 
         self._register_upload_pending(parent, names)
         self._sync_upload_placeholders_into_store()

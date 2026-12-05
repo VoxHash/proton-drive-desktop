@@ -29,6 +29,11 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.19.7" date="2026-12-05">
+      <description>
+        <p>Folder upload respects .gitignore and related ignore files (and never uploads .git/). Prefer git ls-files when available; pure fallback otherwise. Count-only skip toast.</p>
+      </description>
+    </release>
     <release version="1.19.6" date="2026-12-05">
       <description>
         <p>Add in-app browse history (session-only). Mouse Back/Forward and Alt+Left/Right walk history; Alt+Up goes to the parent folder (Nautilus-style). No OS-level mouse remapping.</p>

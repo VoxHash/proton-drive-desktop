@@ -16,6 +16,18 @@ Launch `proton-drive-desktop`. Sidebar sections map to CLI paths `/my-files`, `/
 
 Toolbar uploads/downloads run in a parallel queue (default **2** official CLI processes; Settings → Downloads → Parallel transfers, 1–4). You can start another transfer to a different path while the first runs and keep browsing sections; progress, Cancel, and Clear queue sit at the **bottom of the left sidebar** (under Account / CLI status), not as a full-width bar over the file list. The window footer still shows `N items` only. Set parallel slots to **1** if the CLI reports cache lock errors.
 
+## Folder upload and ignore rules
+
+When you upload or drag-in a **local directory** (not a single file), the app filters the tree before calling official `filesystem upload`:
+
+- Activates if the folder is a git work tree (`.git` present), has a root `.gitignore` / `.ignore`, or an immediate child is a nested work tree / ignore root.
+- Honors `.gitignore`, `.ignore`, `.git/info/exclude`, and (when `git` is on `PATH`) `core.excludesFile`. Nested `.gitignore` files apply under their directories. `.rgignore` / `.fdignore` are **not** read.
+- Prefer `git ls-files -co --exclude-standard` inside a work tree; otherwise a pure fallback walker applies the same ignore files.
+- **Hard opsec rule:** `.git/` contents are never uploaded (packfiles, config with remotes, etc.), even if a negation rule would re-include them. This is not `git push` to Proton Drive.
+- Plain folders without ignore signals keep the previous whole-folder upload behavior. A root `.gitignore` without `.git` is still honored.
+- Toast shows a **count only** (`Skipping N ignored paths`) — ignored filenames are not listed.
+- Always-on sync exclude globs in Settings are a separate mechanism and are unchanged.
+
 ## Keyboard & mouse
 
 Shortcuts map only to existing window actions (no clipboard dumps of paths/emails).

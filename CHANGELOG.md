@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.19.7] — 2026-12-05
+
+### Added
+
+- Folder upload / drag-in respects project ignore rules when the selected directory is a git work tree or carries ignore files: `.gitignore`, `.ignore`, `.git/info/exclude`, and (when `git` is available) `core.excludesFile`. Enumeration prefers `git ls-files -co --exclude-standard`; a pure fallback walker runs when git cannot enumerate. Always-on sync exclude globs are unchanged.
+- Opsec hard rule: `.git/` contents are never uploaded (even if a negation rule would re-include them). Count-only toast when paths are skipped — no ignored filenames in the notification.
+
 ## [1.19.6] — 2026-12-05
 
 ### Added
@@ -320,6 +327,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - First GTK4 GUI for Proton's official Drive CLI on Linux
 - Live account listing, upload/download, trash, new folder
 
+[1.19.7]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.7
 [1.19.6]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.6
 [1.19.5]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.5
 [1.19.4]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.4

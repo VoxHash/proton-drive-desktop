@@ -6,6 +6,8 @@
 
 **Does it sync like Windows?** Official CLI 0.9.0 still cannot FUSE-mount Drive and has no Activity log. Settings can keep an always-on folder updated with skip/merge `filesystem download` / `upload` in a separate process. That is a real directory, not a mount. Settings shows this app's worker activity (running/stopped, last pass, errors) from `sync-status.json`.
 
+**If I upload a git repo folder, does it upload `.git` or `node_modules`?** No `.git/` (hard skip). Ignored paths from `.gitignore` / related ignore files are skipped automatically; see [Usage — Folder upload and ignore rules](usage.md#folder-upload-and-ignore-rules). This is still `filesystem upload`, not `git push`.
+
 **Where is Help?** Primary menu → Proton Drive Help, which opens https://proton.me/support/drive.
 
 **How do I change the language?** Settings → Language. Options are System default (OS locale), English, and complete catalogs for Russian, Simplified Chinese, Arabic, Italian, Portuguese, Spanish, Korean, and Japanese (shown as native names). Changing language writes `language` in `~/.config/proton-drive-desktop/gui.json` and restarts this Gio app. Arabic uses a right-to-left GTK layout. Portuguese is gettext locale `pt` so `pt_BR` loads the same catalog.
