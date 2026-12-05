@@ -48,10 +48,10 @@ def test_single_transfer_strip_omits_item_count_title() -> None:
 
 def test_multi_transfer_strip_keeps_queue_summary() -> None:
     progress = TransferProgress(percent=10.0, name="a.bin", size_label="1 MiB")
-    label = transfer_strip_label("2 transfers running", progress=progress, active_count=2)
-    assert "2 transfers running" in label
-    assert "10.00%" in label
-    assert "a.bin" in label
+    label = transfer_strip_label("2 running", progress=progress, active_count=2)
+    assert label == "2 running"
+    assert "10.00%" not in label
+    assert "a.bin" not in label
 
 
 def test_pending_upload_names_missing() -> None:

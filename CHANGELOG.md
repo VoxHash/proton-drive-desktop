@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.19.8] — 2026-12-05
+
+### Fixed
+
+- Sidebar transfer chrome: collapse duplicate status into one short summary (`2 running`) plus a single filename+percent line; show a clear `Gtk.ProgressBar` trough (no overlay text); compact Cancel/Clear buttons that fit the narrow sidebar; consistent one-decimal percent; ellipsize labels; hide idle chrome when the queue is empty
+
 ## [1.19.7] — 2026-12-05
 
 ### Added
@@ -327,6 +333,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - First GTK4 GUI for Proton's official Drive CLI on Linux
 - Live account listing, upload/download, trash, new folder
 
+[1.19.8]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.8
 [1.19.7]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.7
 [1.19.6]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.6
 [1.19.5]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.5

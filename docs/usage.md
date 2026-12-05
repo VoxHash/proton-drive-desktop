@@ -14,7 +14,7 @@ Launch `proton-drive-desktop`. Sidebar sections map to CLI paths `/my-files`, `/
 
 **Account takeout** (Settings → Account takeout, or Help → Account takeout) runs official `proton-drive takeout run` with chosen sections (`my-files` / `devices` / `photos` / `revisions`) into a local folder. It does not change your account.
 
-Toolbar uploads/downloads run in a parallel queue (default **2** official CLI processes; Settings → Downloads → Parallel transfers, 1–4). You can start another transfer to a different path while the first runs and keep browsing sections; progress, Cancel, and Clear queue sit at the **bottom of the left sidebar** (under Account / CLI status), not as a full-width bar over the file list. The window footer still shows `N items` only. Set parallel slots to **1** if the CLI reports cache lock errors.
+Toolbar uploads/downloads run in a parallel queue (default **2** official CLI processes; Settings → Downloads → Parallel transfers, 1–4). You can start another transfer to a different path while the first runs and keep browsing sections. The **bottom of the left sidebar** (under Account / CLI status) shows a short stack — queue summary, filename+percent, progress bar, compact Cancel/Clear — not a full-width bar over the file list. The window footer still shows `N items` only. Set parallel slots to **1** if the CLI reports cache lock errors.
 
 ## Folder upload and ignore rules
 

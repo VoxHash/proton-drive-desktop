@@ -527,21 +527,16 @@ def transfer_strip_label(
     progress: TransferProgress | None = None,
     active_count: int = 0,
 ) -> str:
-    """Left transfer-strip label: queue/job summary without duplicating bar percent.
+    """Short queue summary for the sidebar strip — never mirrors filename/percent.
 
-    For a single active job the progress bar owns filename/percent — leave the
-    left label empty so the listing item count stays only in the footer status
-    bar. When more than one transfer runs, show the queue summary and append
-    the latest progress detail so the strip still identifies which job updated.
+    Single active job: empty (file line + bar own the detail). Multi-job: keep the
+    short queue_message only (e.g. ``2 running``). ``progress`` is accepted for
+    call-site compatibility but intentionally unused so percent is not duplicated.
     """
+    del progress  # file line / bar own percent; do not echo status_text here
     if active_count <= 1:
         return ""
-    label = queue_message or ""
-    if progress is not None:
-        detail = progress.status_text()
-        if detail:
-            return f"{label} — {detail}" if label else detail
-    return label
+    return (queue_message or "").strip()
 
 
 _TRANSFER_NAME_MAX = 22
@@ -567,11 +562,13 @@ def transfer_progress_bar_caption(
     active_count: int = 1,
     pending_count: int = 0,
 ) -> tuple[str | None, float | None]:
-    """Return ``(bar_text, fraction)`` for the single progress readout.
+    """Return ``(file_line, fraction)`` for the sidebar file line + progress bar.
 
-    ``fraction`` is 0..1 when percent is known, 1.0 for a summary tick, or None
-    when the bar should stay hidden. Filename is truncated; percent and size stay.
+    One friendly percent style (``0.0%``). Queue counts stay on the summary label,
+    not on this line. ``fraction`` is 0..1 when percent is known, 1.0 for a summary
+    tick, or None when the bar should stay at idle/hidden.
     """
+    del active_count  # summary label owns "N running"
     if progress.percent is not None:
         fraction = max(0.0, min(1.0, progress.percent / 100.0))
         label = f"{progress.percent:.1f}%"
@@ -579,19 +576,11 @@ def transfer_progress_bar_caption(
             label = f"{truncate_transfer_filename(progress.name)} — {label}"
         if progress.size_label:
             label = f"{label} ({progress.size_label})"
-        if active_count > 1:
-            label = ngettext(
-                "{label} · {count} running",
-                "{label} · {count} running",
-                active_count,
-            ).format(label=label, count=active_count)
-        if pending_count:
-            label = _("{label} — {count} queued").format(label=label, count=pending_count)
         return label, fraction
     if progress.summary:
         summary = progress.summary
         if pending_count:
-            summary = _("{label} — {count} queued").format(label=summary, count=pending_count)
+            summary = _("{label} · {count} queued").format(label=summary, count=pending_count)
         return summary, 1.0
     return None, None
 
@@ -1156,32 +1145,46 @@ class DriveWindow(Adw.ApplicationWindow):
 
         # Transfer progress lives at the bottom of the left sidebar (under Account /
         # CLI / always-on status) so the main file list is not covered by a strip.
+        # Stack: short summary → filename+pct → ProgressBar → compact Cancel/Clear.
         self.transfer_bar = Gtk.Box(
             orientation=Gtk.Orientation.VERTICAL,
-            spacing=6,
-            margin_start=10,
-            margin_end=10,
-            margin_top=6,
-            margin_bottom=10,
+            spacing=4,
+            margin_start=8,
+            margin_end=8,
+            margin_top=4,
+            margin_bottom=8,
             visible=False,
             css_classes=["transfer-strip", "sidebar-transfer"],
         )
         self.transfer_label = Gtk.Label(
             xalign=0,
             hexpand=True,
-            wrap=True,
-            wrap_mode=Pango.WrapMode.WORD_CHAR,
+            ellipsize=Pango.EllipsizeMode.END,
+            max_width_chars=28,
+            visible=False,
             css_classes=["dim-label"],
         )
-        self.progress_bar = Gtk.ProgressBar(show_text=True, hexpand=True, visible=False)
-        transfer_actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        self.cancel_transfer_btn = Gtk.Button(label=_("Cancel transfer"), visible=False, hexpand=True)
+        self.transfer_file_label = Gtk.Label(
+            xalign=0,
+            hexpand=True,
+            ellipsize=Pango.EllipsizeMode.END,
+            max_width_chars=28,
+            visible=False,
+        )
+        self.progress_bar = Gtk.ProgressBar(show_text=False, hexpand=True, visible=False)
+        transfer_actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+        self.cancel_transfer_btn = Gtk.Button(label=_("Cancel"), visible=False, hexpand=True)
+        self.cancel_transfer_btn.set_tooltip_text(_("Cancel transfer"))
+        self.cancel_transfer_btn.add_css_class("sidebar-transfer-btn")
         self.cancel_transfer_btn.connect("clicked", self._cancel_active_transfer)
-        self.clear_queue_btn = Gtk.Button(label=_("Clear queue"), visible=False, hexpand=True)
+        self.clear_queue_btn = Gtk.Button(label=_("Clear"), visible=False, hexpand=True)
+        self.clear_queue_btn.set_tooltip_text(_("Clear queue"))
+        self.clear_queue_btn.add_css_class("sidebar-transfer-btn")
         self.clear_queue_btn.connect("clicked", self._clear_transfer_queue)
         transfer_actions.append(self.cancel_transfer_btn)
         transfer_actions.append(self.clear_queue_btn)
         self.transfer_bar.append(self.transfer_label)
+        self.transfer_bar.append(self.transfer_file_label)
         self.transfer_bar.append(self.progress_bar)
         self.transfer_bar.append(transfer_actions)
         sidebar_toolbar.add_bottom_bar(self.transfer_bar)
@@ -1753,29 +1756,39 @@ class DriveWindow(Adw.ApplicationWindow):
             self.busy_label.set_text(text)
         # When leaving listing busy, do not hide an in-flight transfer strip.
 
-    def _transfer_status_message(self, job: TransferJob | None, snap: QueueSnapshot) -> str:
+    def _transfer_status_message(self, _job: TransferJob | None, snap: QueueSnapshot) -> str:
+        """Short sidebar summary only (e.g. ``2 running``); no filename/percent."""
         active_n = snap.active_count
+        pending_n = snap.pending_count
         if active_n > 1:
             label = ngettext(
-                "{count} transfer running",
-                "{count} transfers running",
+                "{count} running",
+                "{count} running",
                 active_n,
             ).format(count=active_n)
-        elif job is not None:
-            label = job.label
-        elif snap.primary is not None:
-            label = snap.primary.label
+        elif active_n == 1 and pending_n:
+            label = _("1 running")
         else:
-            label = _("Transferring…")
-        bits = [label]
-        if active_n > 1 and job is not None:
-            bits.append(job.label)
-        if snap.pending_count:
-            return _("{label} — {count} queued").format(
-                label=" · ".join(bits) if len(bits) > 1 else label,
-                count=snap.pending_count,
-            )
-        return " · ".join(bits) if len(bits) > 1 else label
+            label = ""
+        if pending_n:
+            if label:
+                return _("{label} · {count} queued").format(label=label, count=pending_n)
+            return ngettext(
+                "{count} queued",
+                "{count} queued",
+                pending_n,
+            ).format(count=pending_n)
+        return label
+
+    def _set_transfer_summary(self, text: str) -> None:
+        cleaned = (text or "").strip()
+        self.transfer_label.set_text(cleaned)
+        self.transfer_label.set_visible(bool(cleaned))
+
+    def _set_transfer_file_line(self, text: str | None) -> None:
+        cleaned = (text or "").strip()
+        self.transfer_file_label.set_text(cleaned)
+        self.transfer_file_label.set_visible(bool(cleaned))
 
     def _sync_transfer_action_buttons(self, snap: QueueSnapshot | None = None) -> None:
         state = snap if snap is not None else self.transfers.snapshot()
@@ -1786,13 +1799,12 @@ class DriveWindow(Adw.ApplicationWindow):
         if not transferring:
             self.progress_bar.set_visible(False)
             self.progress_bar.set_fraction(0.0)
-            self.progress_bar.set_text("")
-            self.transfer_label.set_text("")
+            self._set_transfer_summary("")
+            self._set_transfer_file_line("")
 
     def _on_transfer_queue_changed(self, snap: QueueSnapshot) -> bool:
         if snap.total_count > 0:
-            # Strip label only — keep listing status; progress bar owns percent text.
-            self.transfer_label.set_text(
+            self._set_transfer_summary(
                 transfer_strip_label(
                     self._transfer_status_message(snap.primary, snap),
                     active_count=snap.active_count,
@@ -1802,15 +1814,18 @@ class DriveWindow(Adw.ApplicationWindow):
         return False
 
     def _on_transfer_started(self, job: TransferJob, snap: QueueSnapshot) -> bool:
-        self.transfer_label.set_text(
+        self._set_transfer_summary(
             transfer_strip_label(
                 self._transfer_status_message(job, snap),
                 active_count=snap.active_count,
             )
         )
+        # Show bar immediately so the strip is never text-only while waiting for CLI ticks.
+        if snap.active_count <= 1:
+            seed = (job.label or "").strip()
+            self._set_transfer_file_line(seed or _("Starting…"))
         self.progress_bar.set_fraction(0.0)
-        self.progress_bar.set_text("")
-        self.progress_bar.set_visible(False)
+        self.progress_bar.set_visible(True)
         self._sync_transfer_action_buttons(snap)
         return False
 
@@ -1818,8 +1833,8 @@ class DriveWindow(Adw.ApplicationWindow):
         state = snap if snap is not None else self.transfers.snapshot()
         if state.total_count == 0:
             return False
-        # One label (queue/job) + one bar caption — never mirror percent onto status.
-        self.transfer_label.set_text(
+        # Summary (queue) + file line (name/pct) + visual bar — no duplicated percent.
+        self._set_transfer_summary(
             transfer_strip_label(
                 self._transfer_status_message(state.primary, state),
                 progress=progress,
@@ -1831,10 +1846,11 @@ class DriveWindow(Adw.ApplicationWindow):
             active_count=state.active_count,
             pending_count=state.pending_count,
         )
+        if bar_text:
+            self._set_transfer_file_line(bar_text)
         if fraction is not None:
             self.progress_bar.set_visible(True)
             self.progress_bar.set_fraction(fraction)
-            self.progress_bar.set_text(bar_text or "")
         self._sync_transfer_action_buttons(state)
         return False
 

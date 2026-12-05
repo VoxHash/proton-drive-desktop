@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline checks that a single transfer does not duplicate progress captions."""
+"""Offline checks that transfer strip does not duplicate progress captions."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from proton_drive_desktop.cli import TransferProgress  # noqa: E402
 
 def test_single_job_label_omits_percent() -> None:
     progress = TransferProgress(percent=29.42, name="clip.mp4", size_label="1.61 GiB")
-    # Single active job: left strip stays empty so listing count stays in the footer only.
+    # Single active job: summary stays empty so listing count stays in the footer only.
     label = transfer_strip_label("clip.mp4", progress=progress, active_count=1)
     assert label == ""
     assert transfer_strip_label("1 item", progress=progress, active_count=1) == ""
@@ -34,7 +34,7 @@ def test_single_job_bar_owns_percent() -> None:
     assert "29.4%" in bar_text
     assert "clip.mp4" in bar_text
     assert "1.61 GiB" in bar_text
-    # Bar uses one-decimal percent; status_text uses two — only one UI surface should show it.
+    # One-decimal percent only; never echo status_text's two-decimal form.
     assert "29.42%" not in bar_text
 
 
@@ -64,12 +64,20 @@ def test_bar_caption_truncates_long_filename() -> None:
     assert len(name_part) <= 22
 
 
-def test_multi_job_label_includes_detail() -> None:
+def test_multi_job_label_is_summary_only() -> None:
+    """Multi-job strip summary stays short; percent lives on the file line only."""
     progress = TransferProgress(percent=10.0, name="a.bin", size_label="1 MiB")
-    label = transfer_strip_label("2 transfers running", progress=progress, active_count=2)
-    assert "2 transfers running" in label
-    assert "10.00%" in label
-    assert "a.bin" in label
+    label = transfer_strip_label("2 running", progress=progress, active_count=2)
+    assert label == "2 running"
+    assert "10.00%" not in label
+    assert "10.0%" not in label
+    assert "a.bin" not in label
+    bar_text, fraction = transfer_progress_bar_caption(progress, active_count=2, pending_count=0)
+    assert fraction is not None
+    assert bar_text is not None
+    assert "a.bin" in bar_text
+    assert "10.0%" in bar_text
+    assert "running" not in bar_text
 
 
 def test_summary_bar_caption() -> None:
@@ -81,11 +89,21 @@ def test_summary_bar_caption() -> None:
     assert "2 queued" in bar_text
 
 
+def test_sidebar_transfer_stack_widgets() -> None:
+    """Sidebar stack keeps summary → file line → ProgressBar → Cancel (no content strip)."""
+    text = (ROOT / "proton_drive_desktop" / "app.py").read_text(encoding="utf-8")
+    assert "self.transfer_file_label" in text
+    assert "show_text=False" in text
+    assert 'label=_("Cancel")' in text
+    assert "sidebar_toolbar.add_bottom_bar(self.transfer_bar)" in text
+
+
 if __name__ == "__main__":
     test_single_job_label_omits_percent()
     test_single_job_bar_owns_percent()
     test_truncate_transfer_filename()
     test_bar_caption_truncates_long_filename()
-    test_multi_job_label_includes_detail()
+    test_multi_job_label_is_summary_only()
     test_summary_bar_caption()
+    test_sidebar_transfer_stack_widgets()
     print("transfer progress UI checks passed")

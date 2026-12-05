@@ -6,7 +6,7 @@ No Proton API is reimplemented. When Proton ships a Linux Drive app, this GUI sh
 
 ## Transfers and native helpers
 
-Toolbar upload/download jobs go through `TransferQueue` (default **2** parallel owned CLI processes; Settings → Parallel transfers clamps to 1–4). Each job is one `proton-drive filesystem upload|download` (or photo) process tree; Cancel kills every active owned tree. Listing and navigation use separate short-lived `run()` calls on background threads and do **not** take over the file list while transfers run (sidebar transfer strip under Account / CLI status).
+Toolbar upload/download jobs go through `TransferQueue` (default **2** parallel owned CLI processes; Settings → Parallel transfers clamps to 1–4). Each job is one `proton-drive filesystem upload|download` (or photo) process tree; Cancel kills every active owned tree. Listing and navigation use separate short-lived `run()` calls on background threads and do **not** take over the file list while transfers run (sidebar transfer strip: short summary → truncated filename+percent → `Gtk.ProgressBar` → compact Cancel/Clear under Account / CLI status).
 
 Folder uploads that look like git projects (or carry ignore files) are expanded in `upload_ignore.prepare_upload_paths` on the transfer worker thread: prefer `git ls-files --exclude-standard`, else a fallback ignore walker; stage a filtered hardlink/copy tree (always omitting `.git/`) then pass that path to the CLI. Staging dirs are removed in `finally` after the job (including cancel).
 

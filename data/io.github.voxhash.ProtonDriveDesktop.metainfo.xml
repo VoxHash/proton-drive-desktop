@@ -29,6 +29,11 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.19.8" date="2026-12-05">
+        <description>
+            <p>Sidebar transfer strip: one short summary, one filename+percent line, a visible progress bar, and a compact Cancel button — no duplicated status text.</p>
+        </description>
+    </release>
     <release version="1.19.7" date="2026-12-05">
       <description>
         <p>Folder upload respects .gitignore and related ignore files (and never uploads .git/). Prefer git ls-files when available; pure fallback otherwise. Count-only skip toast.</p>
