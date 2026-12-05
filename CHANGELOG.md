@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.19.4] — 2026-12-05
+
+### Fixed
+
+- Folder item count (`N items`) lives in the window **footer** bar (bottom-most chrome), not stacked above/into the transfer strip during uploads
+- Transfer progress bar truncates long filenames to about 20–25 characters (keeps extension when possible); percent and size after the em dash stay unchanged
+
 ## [1.19.3] — 2026-12-05
 
 ### Fixed
@@ -290,6 +297,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - First GTK4 GUI for Proton's official Drive CLI on Linux
 - Live account listing, upload/download, trash, new folder
 
+[1.19.4]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.4
 [1.19.3]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.3
 [1.19.2]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.2
 [1.19.1]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.1

@@ -75,6 +75,16 @@ def test_upload_toolbar_icon_is_folder_upload() -> None:
     assert svg.is_file()
 
 
+def test_status_footer_is_below_transfer_strip() -> None:
+    """Adw.ToolbarView stacks bottom bars in add order; status must be last (window footer)."""
+    text = (ROOT / "proton_drive_desktop" / "app.py").read_text(encoding="utf-8")
+    transfer_pos = text.find("content_toolbar.add_bottom_bar(self.transfer_bar)")
+    status_pos = text.find("content_toolbar.add_bottom_bar(self.status)")
+    assert transfer_pos != -1
+    assert status_pos != -1
+    assert transfer_pos < status_pos
+
+
 if __name__ == "__main__":
     test_sidebar_account_shows_email()
     test_listing_status_extra_omits_email()
@@ -83,4 +93,5 @@ if __name__ == "__main__":
     test_pending_upload_names_missing()
     test_uploading_row_icon_and_open_intent()
     test_upload_toolbar_icon_is_folder_upload()
+    test_status_footer_is_below_transfer_strip()
     print("upload UI polish checks passed")

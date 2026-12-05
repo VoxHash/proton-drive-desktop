@@ -454,10 +454,9 @@ def transfer_strip_label(
     """Left transfer-strip label: queue/job summary without duplicating bar percent.
 
     For a single active job the progress bar owns filename/percent — leave the
-    left label empty so it does not stack a second "{n} items" under the footer
-    listing count. When more than one transfer runs, show the queue summary and
-    append the latest progress detail so the strip still identifies which job
-    updated.
+    left label empty so the listing item count stays only in the footer status
+    bar. When more than one transfer runs, show the queue summary and append
+    the latest progress detail so the strip still identifies which job updated.
     """
     if active_count <= 1:
         return ""
@@ -469,6 +468,23 @@ def transfer_strip_label(
     return label
 
 
+_TRANSFER_NAME_MAX = 22
+
+
+def truncate_transfer_filename(name: str, max_len: int = _TRANSFER_NAME_MAX) -> str:
+    """Shorten a transfer basename to about 20–25 chars; keep extension when possible."""
+    text = (name or "").strip()
+    if not text or len(text) <= max_len:
+        return text
+    stem, dot, ext = text.rpartition(".")
+    if dot and ext and stem and len(ext) <= 8 and ("/" not in ext) and ("\\" not in ext):
+        suffix = f".{ext}"
+        budget = max_len - len(suffix) - 1
+        if budget >= 4:
+            return f"{stem[:budget]}…{suffix}"
+    return f"{text[: max_len - 1]}…"
+
+
 def transfer_progress_bar_caption(
     progress: TransferProgress,
     *,
@@ -478,13 +494,13 @@ def transfer_progress_bar_caption(
     """Return ``(bar_text, fraction)`` for the single progress readout.
 
     ``fraction`` is 0..1 when percent is known, 1.0 for a summary tick, or None
-    when the bar should stay hidden.
+    when the bar should stay hidden. Filename is truncated; percent and size stay.
     """
     if progress.percent is not None:
         fraction = max(0.0, min(1.0, progress.percent / 100.0))
         label = f"{progress.percent:.1f}%"
         if progress.name:
-            label = f"{progress.name} — {label}"
+            label = f"{truncate_transfer_filename(progress.name)} — {label}"
         if progress.size_label:
             label = f"{label} ({progress.size_label})"
         if active_count > 1:
@@ -1181,17 +1197,8 @@ class DriveWindow(Adw.ApplicationWindow):
         )
         content_toolbar.add_top_bar(self.search_bar)
 
-        self.status = Gtk.Label(
-            xalign=0,
-            margin_start=16,
-            margin_end=16,
-            margin_top=6,
-            margin_bottom=6,
-            css_classes=["dim-label", "status-glass"],
-        )
-        content_toolbar.add_bottom_bar(self.status)
-
-        # Persistent transfer strip: browsing stays on the file list while CLI jobs run.
+        # Persistent transfer strip above the footer: browsing stays on the file
+        # list while CLI jobs run. Item count lives in the bottom status bar only.
         self.transfer_bar = Gtk.Box(
             orientation=Gtk.Orientation.HORIZONTAL,
             spacing=10,
@@ -1218,6 +1225,18 @@ class DriveWindow(Adw.ApplicationWindow):
         self.transfer_bar.append(self.cancel_transfer_btn)
         self.transfer_bar.append(self.clear_queue_btn)
         content_toolbar.add_bottom_bar(self.transfer_bar)
+
+        # Window footer (bottom-most bar): listing item count stays here when idle
+        # and during transfers — never stacked into the transfer strip.
+        self.status = Gtk.Label(
+            xalign=0,
+            margin_start=16,
+            margin_end=16,
+            margin_top=6,
+            margin_bottom=6,
+            css_classes=["dim-label", "status-glass"],
+        )
+        content_toolbar.add_bottom_bar(self.status)
 
         self.stack = Gtk.Stack()
         self.spinner = Gtk.Spinner()
