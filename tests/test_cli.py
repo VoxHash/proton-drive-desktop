@@ -538,8 +538,32 @@ def _offline_mode() -> bool:
     return os.environ.get("CI", "").strip().lower() in {"1", "true", "yes"}
 
 
+def test_escape_cli_local_path() -> None:
+    from proton_drive_desktop.cli import escape_cli_local_path
+
+    assert escape_cli_local_path("/tmp/plain/file.mp4") == "/tmp/plain/file.mp4"
+    assert (
+        escape_cli_local_path("/tmp/Drive (B)/Folder/clip [tag].mp4")
+        == r"/tmp/Drive \(B\)/Folder/clip \[tag\].mp4"
+    )
+    assert escape_cli_local_path("/tmp/a*b?c{d}e") == r"/tmp/a\*b\?c\{d\}e"
+
+    captured: list[list[str]] = []
+
+    class FakeCli(ProtonDriveCli):
+        def run_transfer(self, args, *, timeout=3600, on_progress=None):
+            captured.append(list(args))
+
+    fake = FakeCli()
+    fake.upload(["/tmp/Drive (B)/clip [1].mp4"], "/my-files/Media")
+    assert captured[0][2] == r"/tmp/Drive \(B\)/clip \[1\].mp4"
+    fake.photo_upload(["/tmp/pic [2].jpg"])
+    assert captured[1][2] == r"/tmp/pic \[2\].jpg"
+
+
 if __name__ == "__main__":
     test_join_path()
+    test_escape_cli_local_path()
     test_parse_version_latest()
     test_parse_version_newer()
     test_cli_help_exposes_storage_quota()

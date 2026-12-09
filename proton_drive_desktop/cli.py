@@ -19,6 +19,19 @@ from typing import Any
 
 from .paths import CLI_DOWNLOAD_URL
 
+_CLI_LOCAL_GLOB_RE = re.compile(r"([\\*?\[\]{}()])")
+
+
+def escape_cli_local_path(path: str) -> str:
+    """Escape glob metacharacters in a literal local path for official CLI upload.
+
+    Official ``proton-drive`` CLI expands ``localPath...`` arguments with glob
+    matching (``globSync`` / ``minimatch``). Literal paths containing ``[`` /
+    ``]``, ``*``, ``?``, ``{`` / ``}``, or ``(`` / ``)`` otherwise fail with
+    ``No paths matched: ...``.
+    """
+    return _CLI_LOCAL_GLOB_RE.sub(r"\\\1", str(path))
+
 
 class CliError(RuntimeError):
     pass
@@ -716,11 +729,12 @@ class ProtonDriveCli:
         on_progress: Callable[[TransferProgress], None] | None = None,
     ) -> None:
         # Official CLI: -f create-new-revision|rename|replace|skip; -d merge|rename|replace|skip
+        escaped_paths = [escape_cli_local_path(path) for path in local_paths]
         self.run_transfer(
             [
                 "filesystem",
                 "upload",
-                *local_paths,
+                *escaped_paths,
                 parent,
                 "-f",
                 file_conflict,
@@ -880,8 +894,9 @@ class ProtonDriveCli:
         *,
         on_progress: Callable[[TransferProgress], None] | None = None,
     ) -> None:
+        escaped_paths = [escape_cli_local_path(path) for path in local_paths]
         self.run_transfer(
-            ["photo", "upload", *local_paths, "-c", "skip"],
+            ["photo", "upload", *escaped_paths, "-c", "skip"],
             timeout=3600,
             on_progress=on_progress,
         )

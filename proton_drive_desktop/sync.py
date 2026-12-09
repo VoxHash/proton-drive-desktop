@@ -373,12 +373,15 @@ def _name_matches_pattern(name: str, pattern: str) -> bool:
     candidate = name.strip().strip("/")
     if not candidate:
         return False
+    if candidate == pattern:
+        return True
     if "/" not in pattern:
         return fnmatch.fnmatch(candidate, pattern)
     if fnmatch.fnmatch(candidate, pattern):
         return True
     # ``subdir/*.tmp`` style: also allow matching the basename segment
-    return fnmatch.fnmatch(candidate, Path(pattern).name)
+    base = Path(pattern).name
+    return candidate == base or fnmatch.fnmatch(candidate, base)
 
 
 def is_excluded(name: str, rules: list[ExcludeRule] | None) -> bool:

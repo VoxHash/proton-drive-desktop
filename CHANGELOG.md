@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.19.9] — 2026-12-09
+
+### Fixed
+
+- Escape glob metacharacters (`[`, `]`, `(`, `)`, `{`, `}`, `*`, `?`, `\`) in literal local paths passed to `proton-drive filesystem upload` and `proton-drive photo upload`, preventing `No paths matched` failures on filenames or directories containing brackets or parentheses
+- Match exact literal names before `fnmatch` in always-on sync exclude rules so excluded names containing brackets match reliably
+
 ## [1.19.8] — 2026-12-05
 
 ### Fixed
@@ -333,6 +340,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - First GTK4 GUI for Proton's official Drive CLI on Linux
 - Live account listing, upload/download, trash, new folder
 
+[1.19.9]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.9
 [1.19.8]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.8
 [1.19.7]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.7
 [1.19.6]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.6

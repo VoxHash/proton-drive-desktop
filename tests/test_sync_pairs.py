@@ -267,10 +267,23 @@ def test_legacy_delta_migrates_to_store(tmp_path: Path | None = None) -> None:
     print("legacy delta migrates ok")
 
 
+def test_per_pair_excludes_and_literal_brackets() -> None:
+    rules = sync_mod.parse_exclude_patterns(
+        "_archive, _staging/, /abs/path/_temp, clip [1].mp4"
+    )
+    assert sync_mod.is_excluded("_archive", rules) is True
+    assert sync_mod.is_excluded("_staging", rules) is True
+    assert sync_mod.is_excluded("_temp", rules) is True
+    assert sync_mod.is_excluded("clip [1].mp4", rules) is True
+    assert sync_mod.is_excluded("keep_folder", rules) is False
+    print("per-pair excludes and literal brackets ok")
+
+
 if __name__ == "__main__":
     test_migrate_legacy_single_folder_to_pairs()
     test_multi_pair_run_once()
     test_pause_blocks_due_and_run_once()
     test_activity_history_bounded()
     test_legacy_delta_migrates_to_store()
+    test_per_pair_excludes_and_literal_brackets()
     print("sync pairs checks passed")

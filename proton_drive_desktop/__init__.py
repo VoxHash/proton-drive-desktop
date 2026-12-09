@@ -1,3 +1,3 @@
 """Unofficial Linux GUI for Proton's official Drive CLI."""
 
-__version__ = "1.19.8"
+__version__ = "1.19.9"
