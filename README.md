@@ -83,6 +83,8 @@ Opsec-safe UI captures (account email, home paths, and real Drive names redacted
 
 This is a Python GTK wrapper. It does **not** ship Proton’s CLI binary. The GUI talks to a system `proton-drive` on `PATH`.
 
+![Proton Drive Desktop installation and proton-drive CLI setup walkthrough](docs/images/install-demo.gif)
+
 ### One-shot (`install.sh`)
 
 From a git checkout or a [GitHub Release](https://github.com/VoxHash/proton-drive-desktop/releases) source tarball:
