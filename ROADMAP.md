@@ -111,3 +111,11 @@
 - [ ] JSON progress events from Proton for transfers (still best-effort spinner scrape on 0.9.0)
 - [ ] Pixel thumbnails / previews in list+grid if/when official CLI exposes a thumbnail or preview download (local scoped cache under `~/.cache/proton-drive-desktop/thumbs/`, clearable, default-off or Photos-only; never invent folder covers; never download full files for every row)
 
+## Long-term / exploratory
+
+- [ ] **Convert GUI from Python to Rust (`gtk4-rs` / `libadwaita-rs`)** — **deferred / exploratory**:
+  - *Rationale*: Native binary with lower idle RAM, faster cold startup, compile-time type safety, and no Python/PyGObject ABI drift or dynamic import-path surface.
+  - *Constraints*: Transfer speed, encryption, and API calls remain owned by the external official `proton-drive` CLI (Bun binary); a Rust GUI still links system GTK4/libadwaita and turns `Architecture: all` / `arch=(any)` packaging into per-arch compiled builds (`x86_64` / `aarch64`) with longer CI times and `cargo-audit` / `cargo-deny` dependency auditing.
+  - *Prerequisites*: Complete distribution milestones (AUR, Flathub) first, and re-evaluate only if Proton has still not shipped an official Linux GUI.
+
+
