@@ -539,14 +539,22 @@ def _offline_mode() -> bool:
 
 
 def test_escape_cli_local_path() -> None:
-    from proton_drive_desktop.cli import escape_cli_local_path
+    from proton_drive_desktop.cli import escape_cli_local_path, format_transfer_error
 
     assert escape_cli_local_path("/tmp/plain/file.mp4") == "/tmp/plain/file.mp4"
+    # Parentheses are literal for Bun's fs.glob / lstat and must NOT be escaped.
+    assert (
+        escape_cli_local_path("/tmp/Drive (B)/Folder/plain.mp4")
+        == "/tmp/Drive (B)/Folder/plain.mp4"
+    )
     assert (
         escape_cli_local_path("/tmp/Drive (B)/Folder/clip [tag].mp4")
-        == r"/tmp/Drive \(B\)/Folder/clip \[tag\].mp4"
+        == "/tmp/Drive (B)/Folder/clip [[]tag[]].mp4"
     )
-    assert escape_cli_local_path("/tmp/a*b?c{d}e") == r"/tmp/a\*b\?c\{d\}e"
+    assert (
+        escape_cli_local_path("/tmp/Drive (B)/Sub [1]/a*b?c.mp4")
+        == "/tmp/Drive (B)/Sub [[]1[]]/a[*]b[?]c.mp4"
+    )
 
     captured: list[list[str]] = []
 
@@ -556,9 +564,23 @@ def test_escape_cli_local_path() -> None:
 
     fake = FakeCli()
     fake.upload(["/tmp/Drive (B)/clip [1].mp4"], "/my-files/Media")
-    assert captured[0][2] == r"/tmp/Drive \(B\)/clip \[1\].mp4"
+    assert captured[0][2] == "/tmp/Drive (B)/clip [[]1[]].mp4"
     fake.photo_upload(["/tmp/pic [2].jpg"])
-    assert captured[1][2] == r"/tmp/pic \[2\].jpg"
+    assert captured[1][2] == "/tmp/pic [[]2[]].jpg"
+
+    # Transfer error formatting must promote diagnostic lines over Transfer summary:
+    raw_err = (
+        "Transfer summary:\r\n"
+        "  Uploaded: 0 items (0 B)\r\n"
+        "No paths matched: /tmp/Drive (B)/clip [1].mp4"
+    )
+    assert format_transfer_error(raw_err, 1) == "No paths matched: /tmp/Drive (B)/clip [1].mp4"
+    summary_only = "Transfer summary:\r\n  Uploaded: 0 items (0 B)\r\n  Failed: 1 item"
+    assert (
+        format_transfer_error(summary_only, 1)
+        == "Transfer summary: Uploaded: 0 items (0 B), Failed: 1 item"
+    )
+    assert format_transfer_error("", 1) == "proton-drive exited 1"
 
 
 if __name__ == "__main__":

@@ -19,18 +19,21 @@ from typing import Any
 
 from .paths import CLI_DOWNLOAD_URL
 
-_CLI_LOCAL_GLOB_RE = re.compile(r"([\\*?\[\]{}()])")
+_CLI_LOCAL_GLOB_RE = re.compile(r"([*?\[\]])")
 
 
 def escape_cli_local_path(path: str) -> str:
     """Escape glob metacharacters in a literal local path for official CLI upload.
 
-    Official ``proton-drive`` CLI expands ``localPath...`` arguments with glob
-    matching (``globSync`` / ``minimatch``). Literal paths containing ``[`` /
-    ``]``, ``*``, ``?``, ``{`` / ``}``, or ``(`` / ``)`` otherwise fail with
-    ``No paths matched: ...``.
+    Official ``proton-drive`` CLI (Bun runtime) passes paths containing glob
+    metacharacters to ``fs.promises.glob`` / ``Bun.Glob`` and calls ``lstat``
+    directly on other paths. Backslash escapes (``\\(``, ``\\[``) fail both
+    ``lstat`` (``ENOENT``) and ``Bun.Glob`` (``No paths matched``). Wrapping
+    ``[``, ``]``, ``*``, and ``?`` in single-character classes (``[[]``,
+    ``[]]``, ``[*]``, ``[?]``) matches the literal path while leaving
+    parentheses and other literal characters untouched.
     """
-    return _CLI_LOCAL_GLOB_RE.sub(r"\\\1", str(path))
+    return _CLI_LOCAL_GLOB_RE.sub(lambda m: f"[{m.group(1)}]", str(path))
 
 
 class CliError(RuntimeError):
@@ -245,8 +248,34 @@ def cli_help_exposes_storage_quota(help_text: str) -> bool:
     return False
 
 
+_TRANSFER_SUMMARY_LINE_RE = re.compile(
+    r"^(?:Transfer summary:|(?:Uploaded|Downloaded|Skipped|Failed):\s+\d+\s+items?\b.*)$",
+    re.IGNORECASE,
+)
+
+
 def strip_cli_ansi(text: str) -> str:
     return _ANSI_RE.sub("", text or "")
+
+
+def format_transfer_error(output: str, returncode: int) -> str:
+    """Extract the actionable error message from failed transfer PTY output.
+
+    Official ``proton-drive`` prints ``Transfer summary:`` and count lines
+    before the actual error (e.g. ``No paths matched: ...`` or ``ENOENT: ...``).
+    Promoting diagnostic lines first prevents single-line UI and notification
+    displays from truncating to ``Transfer summary:``.
+    """
+    cleaned = strip_cli_ansi(output or "").replace("\r\n", "\n").replace("\r", "\n")
+    lines = [line.strip() for line in cleaned.splitlines() if line.strip()]
+    if not lines:
+        return f"proton-drive exited {returncode}"
+    detail_lines = [line for line in lines if not _TRANSFER_SUMMARY_LINE_RE.match(line)]
+    if detail_lines:
+        return "\n".join(detail_lines)
+    if lines[0].lower() == "transfer summary:" and len(lines) > 1:
+        return f"Transfer summary: {', '.join(lines[1:])}"
+    return " — ".join(lines)
 
 
 def parse_transfer_line(line: str) -> TransferProgress | None:
@@ -634,9 +663,10 @@ class ProtonDriveCli:
             raise TransferCancelled("Transfer cancelled")
         combined = strip_cli_ansi("".join(output_chunks)).strip()
         if returncode != 0:
+            detail = format_transfer_error(combined, returncode)
             if "need to login" in combined.lower():
-                raise NotLoggedIn(combined)
-            raise CliError(combined or f"proton-drive exited {returncode}")
+                raise NotLoggedIn(detail)
+            raise CliError(detail)
         return combined
 
     def version(self, *extra: str) -> str:

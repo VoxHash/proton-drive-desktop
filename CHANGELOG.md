@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.19.10] — 2026-12-10
+
+### Fixed
+
+- Use character-class glob escaping (`[[]`, `[]]`, `[*]`, `[?]`) in `escape_cli_local_path()` instead of backslash escapes, and leave parentheses untouched, matching the official `proton-drive` CLI's Bun `fs.promises.glob` / `lstat` path resolution
+- Promote actionable CLI error lines above `Transfer summary:` in `run_transfer()` so notifications and Settings last-error summaries show the actual failure reason instead of truncating at `Transfer summary:`
+
 ## [1.19.9] — 2026-12-09
 
 ### Fixed
@@ -340,6 +347,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - First GTK4 GUI for Proton's official Drive CLI on Linux
 - Live account listing, upload/download, trash, new folder
 
+[1.19.10]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.10
 [1.19.9]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.9
 [1.19.8]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.8
 [1.19.7]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.7
