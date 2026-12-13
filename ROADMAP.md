@@ -40,8 +40,8 @@
 - [x] **Guided installer (Linux, not a Windows-style `.exe`)**: `scripts/guided-install.sh` / `./install.sh --guided` — interactive or `--method=user|appimage|deb` wrapper around cold-install paths (`install.sh` / `make user-install` → `~/.local`, optional AppImage download, optional `.deb` via explicit `sudo dpkg -i` only after confirm). Verifies release assets with `SHA256SUMS` before install; CLI fetch stays optional and SHA-512-verified against Proton’s index only. Never silently elevates; never vendors unofficial `proton-drive` binaries; no phone-home beyond GitHub Releases.
 - [x] **In-app Apply update & restart** (primary): Help / Settings → after GitHub Releases check + SHA-256 verify, replace this GUI’s install for the detected layout (`~/.local` user-install from source tarball, or swap the AppImage file), remove/replace the old GUI payload of this app only, then relaunch one instance. Does not touch the official `proton-drive` CLI. `.deb`/system installs: Apply hidden/unavailable (no silent root) — Open release / Download remain. Explicit user click only.
 - [x] Keep **Download** / open-release as secondary fallback beside Apply (save verified source tarball or open the Release page without applying).
-- [ ] **AUR**: publish `packaging/arch/PKGBUILD` to aur.archlinux.org (GUI only; do not bundle Proton’s prebuilt CLI). **In-tree ready:** release-tarball source + real SHA-256, `.SRCINFO`, `scripts/aur-publish.sh` / `make aur-publish`, `scripts/aur-sync-sums.sh` after each GitHub Release. **Remaining:** register this host’s SSH public key on the AUR maintainer account, then `./scripts/aur-publish.sh` (marks this item done once https://aur.archlinux.org/packages/proton-drive-desktop exists).
-- [ ] **Flathub**: listing where `proton-drive` stays a user-installed extra runtime (do not redistribute proton.me binaries)
+- [ ] **AUR**: publish `packaging/arch/PKGBUILD` to aur.archlinux.org (GUI only; do not bundle Proton’s prebuilt CLI). **In-tree ready:** release-tarball source + real SHA-256, `.SRCINFO`, `scripts/aur-publish.sh` / `make aur-publish`, `scripts/aur-sync-sums.sh` after each GitHub Release. **Deferred / blocked (account):** no usable AUR maintainer account on this host — new AUR registration is currently not accepting new accounts. Do not run `make aur-publish` until an account exists and this host’s SSH public key is registered; then `./scripts/aur-publish.sh` (marks this item done once https://aur.archlinux.org/packages/proton-drive-desktop exists).
+- [ ] **Flathub**: listing where `proton-drive` stays a user-installed extra runtime (do not redistribute proton.me binaries). **Deferred / blocked (policy):** in-tree Flatpak sketch only (`packaging/flatpak/…`); Flathub rejects host-dependent core CLI by default. Do not submit until a host-CLI exception or redistributable official Linux CLI story exists.
 
 
 
@@ -95,13 +95,15 @@
 
 | Item | Status |
 | --- | --- |
-| AUR publish (`packaging/arch/PKGBUILD`) | In-tree ready (release tarball + `.SRCINFO` + publish script); remote submit pending AUR SSH key |
-| Flathub listing | Open — CLI must remain external |
+| AUR publish (`packaging/arch/PKGBUILD`) | **Deferred** — in-tree ready (release tarball + `.SRCINFO` + publish script); live listing blocked: no AUR maintainer account / new registration not accepting accounts |
+| Flathub listing | **Deferred** — host `proton-drive` CLI must stay external; Flathub host-CLI exception (or Proton redistributable CLI) required before submit |
 | Storage / quota watch in Settings | Blocked — official CLI 0.9.0 still has no quota/storage/usage API |
 | Official CLI `mount` / Proton Sync | Blocked — wait for Proton (0.9.0 `--help` has no `mount`) |
 | Account takeout UI (`takeout run`) | Done — Settings / Help wizard wraps real `takeout run` (my-files / devices / photos / revisions) |
 | Official Proton Linux GUI | Blocked — replace this app when Proton ships it |
 | Pixel image thumbnails in list/grid | Blocked — CLI 0.9.0 has no thumbnail/preview download; do not mass-download files for thumbs (see CHANGELOG 1.18.2) |
+| JSON transfer progress events | Blocked — still best-effort CLI spinner scrape on 0.9.0 |
+| Rust GUI rewrite (`gtk4-rs`) | Deferred / exploratory — do not start; wait for Proton Linux GUI signal and re-evaluate after distribution unblocks |
 
 ## Priority: watch Proton / ecosystem (do not reimplement)
 
@@ -119,6 +121,6 @@
 - [ ] **Convert GUI from Python to Rust (`gtk4-rs` / `libadwaita-rs`)** — **deferred / exploratory**:
   - *Rationale*: Native binary with lower idle RAM, faster cold startup, compile-time type safety, and no Python/PyGObject ABI drift or dynamic import-path surface.
   - *Constraints*: Transfer speed, encryption, and API calls remain owned by the external official `proton-drive` CLI (Bun binary); a Rust GUI still links system GTK4/libadwaita and turns `Architecture: all` / `arch=(any)` packaging into per-arch compiled builds (`x86_64` / `aarch64`) with longer CI times and `cargo-audit` / `cargo-deny` dependency auditing.
-  - *Prerequisites*: Complete distribution milestones (AUR, Flathub) first, and re-evaluate only if Proton has still not shipped an official Linux GUI.
+  - *Prerequisites*: Distribution (AUR, Flathub) is currently deferred for account/policy reasons — do **not** start a Rust rewrite to “fill the gap.” Re-evaluate only if Proton has still not shipped an official Linux GUI after those channels unblock.
 
 
