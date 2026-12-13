@@ -2,7 +2,9 @@
 
 ```bash
 cd ~/Projects/proton-drive-desktop
-./install.sh --skip-cli   # or ./install.sh to also fetch CLI after SHA-512 verify
+./install.sh --guided     # recommended cold install (user / AppImage / .deb)
+# or: ./install.sh --skip-cli   # one-shot GUI only
+# or: ./install.sh              # also fetch CLI after SHA-512 verify
 python3 tests/test_cli.py
 python3 tests/test_packaging.py
 python3 tests/test_sync.py

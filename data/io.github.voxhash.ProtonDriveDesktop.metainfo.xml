@@ -29,6 +29,11 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.20.0" date="2026-12-12">
+        <description>
+            <p>Guided installer (scripts/guided-install.sh / ./install.sh --guided): interactive Linux wrapper for user-install, AppImage download, or verified .deb with no silent elevation and SHA256SUMS checks before install.</p>
+        </description>
+    </release>
     <release version="1.19.10" date="2026-12-10">
         <description>
             <p>Use character-class glob escaping ([[] / []] / [*] / [?]) for official CLI upload paths so filenames with brackets and folders with parentheses upload cleanly on Bun's glob engine, and surface real CLI error lines instead of truncating notifications to "Transfer summary:".</p>

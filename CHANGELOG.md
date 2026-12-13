@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.20.0] — 2026-12-12
+
+### Added
+
+- **Guided installer** (`scripts/guided-install.sh`, also `./install.sh --guided`): Linux interactive / `--method=user|appimage|deb` wrapper around existing cold-install paths. Downloads GitHub Release assets when needed, verifies `SHA256SUMS` before use, never elevates silently (`.deb` asks before `sudo dpkg -i`), keeps optional CLI fetch inside `./install.sh` (Proton SHA-512 only). Not a Windows-style `.exe`.
+
+### Changed
+
+- README and `docs/installation.md` document the guided installer as the recommended cold-install path alongside one-shot `./install.sh`
+- ROADMAP distribution: guided installer marked done; Apply update & restart remains next
+
 ## [1.19.10] — 2026-12-10
 
 ### Fixed
@@ -347,6 +358,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - First GTK4 GUI for Proton's official Drive CLI on Linux
 - Live account listing, upload/download, trash, new folder
 
+[1.20.0]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.20.0
 [1.19.10]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.10
 [1.19.9]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.9
 [1.19.8]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.8

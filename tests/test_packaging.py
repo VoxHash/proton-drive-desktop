@@ -93,6 +93,21 @@ def test_distribution_kit() -> None:
     assert "PURGE=0" in uninstall_text
     assert "Leaving" in uninstall_text and "proton-drive" in uninstall_text
 
+    guided_sh = ROOT / "scripts" / "guided-install.sh"
+    assert guided_sh.is_file(), guided_sh
+    guided_text = guided_sh.read_text(encoding="utf-8")
+    assert "--method=user" in guided_text
+    assert "--method=appimage" in guided_text
+    assert "--method=deb" in guided_text
+    assert "SHA256SUMS" in guided_text
+    assert "api.github.com" in guided_text
+    assert "Never silently elevates" in guided_text or "never silently elevate" in guided_text.lower()
+    assert "dpkg -i" in guided_text
+    assert "sudo" in guided_text
+    assert "--skip-cli" in install_text
+    assert "--guided" in install_text
+    assert "scripts/guided-install.sh" in install_text
+
     makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
     assert "user-uninstall" in makefile
     assert "scripts/uninstall.sh" in makefile

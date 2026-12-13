@@ -2,6 +2,29 @@
 
 Dependencies: GTK 4, libadwaita, Python 3.12+, official `proton-drive` CLI 0.9.0, libsecret.
 
+## Guided installer
+
+Linux-only interactive (or flag-driven) wrapper around the existing cold-install paths — not a Windows-style `.exe`:
+
+```bash
+./install.sh --guided
+./scripts/guided-install.sh
+./scripts/guided-install.sh --method=user --yes          # ~/.local via ./install.sh
+./scripts/guided-install.sh --method=appimage --dest ~/Applications
+./scripts/guided-install.sh --method=deb                 # verify, then confirm before sudo dpkg -i
+./scripts/guided-install.sh --tag=v1.20.0 --method=user  # pin a release tag
+```
+
+| Method | What it does | Elevation |
+| --- | --- | --- |
+| `user` (default) | Uses a local checkout when present, otherwise downloads the GitHub Release source tarball, verifies `SHA256SUMS`, extracts, runs `./install.sh` → `make user-install` under `~/.local` | Only if `./install.sh` needs distro packages (`sudo` for apt/dnf/pacman — same as one-shot) |
+| `appimage` | Downloads the Release AppImage (when published), verifies SHA-256, `chmod +x`, saves under `--dest` (default `~/Downloads`) | Never |
+| `deb` | Downloads the Release `.deb` (when published), verifies SHA-256, then asks again before `sudo dpkg -i` | Only after an explicit typed yes |
+
+Opsec: no silent root; GUI assets must match `SHA256SUMS`; optional CLI fetch stays inside `./install.sh` (Proton SHA-512 only); HTTPS only to `api.github.com` / `github.com`; never vendors unofficial `proton-drive` binaries.
+
+Prefer downloading `scripts/guided-install.sh` (or the release tarball) and inspecting it before running — avoid piping remote scripts straight into `bash` when you can.
+
 ## One-shot installer
 
 ```bash
@@ -9,6 +32,7 @@ Dependencies: GTK 4, libadwaita, Python 3.12+, official `proton-drive` CLI 0.9.0
 ./install.sh --skip-cli   # GUI only (you install proton-drive yourself)
 ./install.sh --with-cli   # re-download CLI; verify SHA-512 before install
 ./install.sh --yes        # non-interactive package manager flags where supported
+./install.sh --guided     # hand off to scripts/guided-install.sh
 ```
 
 Optional CLI download uses Proton’s published index

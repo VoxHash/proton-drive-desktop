@@ -12,6 +12,7 @@
 #   ./install.sh --skip-cli   # deps + GUI only
 #   ./install.sh --with-cli   # deps + GUI; download CLI even if present (re-verify)
 #   ./install.sh --yes        # non-interactive (assume yes for sudo package installs)
+#   ./install.sh --guided     # interactive guided installer (user / AppImage / .deb)
 #   ./install.sh --uninstall  # remove GUI user-install (see scripts/uninstall.sh)
 #   ./install.sh --uninstall --purge         # also delete ~/.config/proton-drive-desktop
 #   ./install.sh --uninstall --remove-cli    # also delete ~/.local/bin/proton-drive
@@ -27,7 +28,9 @@ SKIP_CLI=0
 FORCE_CLI=0
 ASSUME_YES=0
 DO_UNINSTALL=0
+DO_GUIDED=0
 UNINSTALL_ARGS=()
+GUIDED_ARGS=()
 
 c_bold=$'\033[1m'; c_green=$'\033[32m'; c_yellow=$'\033[33m'; c_red=$'\033[31m'; c_reset=$'\033[0m'
 say() { echo "${c_bold}==>${c_reset} $*"; }
@@ -36,7 +39,7 @@ warn() { echo "${c_yellow}!${c_reset} $*"; }
 die() { echo "${c_red}error: $*${c_reset}" >&2; exit 1; }
 
 usage() {
-  sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'
   exit 0
 }
 
@@ -45,6 +48,12 @@ while [ $# -gt 0 ]; do
     --skip-cli) SKIP_CLI=1 ;;
     --with-cli) FORCE_CLI=1 ;;
     --yes|-y) ASSUME_YES=1 ;;
+    --guided)
+      DO_GUIDED=1
+      shift
+      GUIDED_ARGS+=("$@")
+      break
+      ;;
     --uninstall) DO_UNINSTALL=1 ;;
     --purge|--remove-cli) UNINSTALL_ARGS+=("$1") ;;
     -h|--help) usage ;;
@@ -53,12 +62,19 @@ while [ $# -gt 0 ]; do
   shift
 done
 
+if [ "$DO_UNINSTALL" -eq 1 ] && [ "$DO_GUIDED" -eq 1 ]; then
+  die "use either --uninstall or --guided, not both"
+fi
 if [ "$DO_UNINSTALL" -eq 1 ]; then
   chmod +x "$PROJECT_DIR/scripts/uninstall.sh"
   exec "$PROJECT_DIR/scripts/uninstall.sh" "${UNINSTALL_ARGS[@]}"
 fi
 if [ "${#UNINSTALL_ARGS[@]}" -gt 0 ]; then
   die "--purge and --remove-cli only apply with --uninstall"
+fi
+if [ "$DO_GUIDED" -eq 1 ]; then
+  chmod +x "$PROJECT_DIR/scripts/guided-install.sh"
+  exec "$PROJECT_DIR/scripts/guided-install.sh" "${GUIDED_ARGS[@]}"
 fi
 
 # -- 1. system packages -------------------------------------------------------

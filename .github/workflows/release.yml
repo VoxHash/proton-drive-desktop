@@ -114,10 +114,16 @@ jobs:
           - **Optional AppImage** (when the build succeeded): GUI only — still requires a system \`proton-drive\` on PATH. This project never vendors Proton's prebuilt CLI.
           - **Optional Debian/Ubuntu .deb** (when the build succeeded): GUI only — \`sudo dpkg -i proton-drive-desktop_${VERSION}_all.deb\`; install official CLI separately. Remove with \`sudo dpkg -r proton-drive-desktop\`.
 
-          ### Install from source
+          ### Install
+          Guided (interactive user / AppImage / .deb; verifies \`SHA256SUMS\`; no silent elevate):
           \`\`\`bash
           tar -xzf proton-drive-desktop-${VERSION}.tar.gz
           cd proton-drive-desktop-${VERSION}
+          ./install.sh --guided
+          \`\`\`
+
+          One-shot user install:
+          \`\`\`bash
           ./install.sh
           \`\`\`
 

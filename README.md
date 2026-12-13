@@ -85,6 +85,18 @@ This is a Python GTK wrapper. It does **not** ship Proton’s CLI binary. The GU
 
 ![Proton Drive Desktop installation and proton-drive CLI setup walkthrough](docs/images/install-demo.gif)
 
+### Guided installer (recommended for cold install)
+
+Interactive Linux wrapper (not a Windows-style `.exe`) around user-install / AppImage / `.deb`:
+
+```bash
+./install.sh --guided
+# or: ./scripts/guided-install.sh
+# or: ./scripts/guided-install.sh --method=user --yes
+```
+
+It verifies GitHub Release assets with `SHA256SUMS` before install, never elevates silently (`.deb` asks before `sudo dpkg -i`), and never vendors the official CLI. Details: [docs/installation.md](docs/installation.md#guided-installer).
+
 ### One-shot (`install.sh`)
 
 From a git checkout or a [GitHub Release](https://github.com/VoxHash/proton-drive-desktop/releases) source tarball:
@@ -93,6 +105,7 @@ From a git checkout or a [GitHub Release](https://github.com/VoxHash/proton-driv
 ./install.sh            # GTK deps + make user-install; download CLI if missing (SHA-512 verified)
 ./install.sh --skip-cli # GUI only
 ./install.sh --with-cli # re-download CLI and verify against Proton’s published SHA-512
+./install.sh --guided                 # interactive guided installer (user / AppImage / .deb)
 ./install.sh --uninstall              # remove GUI user-install (keeps CLI + config)
 ./install.sh --uninstall --purge      # also delete ~/.config/proton-drive-desktop
 ./install.sh --uninstall --remove-cli # also delete ~/.local/bin/proton-drive
@@ -145,7 +158,7 @@ On Debian/Ubuntu you can also keep using `./install.sh` (apt GTK deps + `make us
 | --- | --- | --- |
 | Proton Pass | Flatpak `me.proton.Pass` from Flathub | One command / Discover |
 | Proton VPN | Native `proton-vpn-gtk-app` from Arch extra | `pacman -S proton-vpn-gtk-app` |
-| Proton Drive | No official Linux GUI. This wrapper + official CLI | `./install.sh`, `.deb`, or `make user-install` after CLI is on PATH |
+| Proton Drive | No official Linux GUI. This wrapper + official CLI | `./install.sh --guided`, `.deb`, or `make user-install` after CLI is on PATH |
 
 Remaining blockers vs Pass/VPN: no Flathub listing, no signed Arch extra package, the GUI is unsigned Python, and the official CLI must stay a separate install (do not redistribute Proton’s prebuilt CLI in this repo). A real AUR PKGBUILD lives in `packaging/arch/PKGBUILD` and depends on the CLI as an optional AUR package.
 
