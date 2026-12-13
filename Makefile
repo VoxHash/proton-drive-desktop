@@ -7,7 +7,7 @@ APP_ID := io.github.voxhash.ProtonDriveDesktop
 GETTEXT_DOMAIN := proton-drive-desktop
 LOCALES := en ru zh_CN ar it pt es ko ja
 
-.PHONY: install user-install uninstall user-uninstall icons-cache pot update-po mo test-offline dist appimage deb
+.PHONY: install user-install uninstall user-uninstall icons-cache pot update-po mo test-offline dist appimage deb aur-srcinfo aur-publish
 
 install: mo
 	install -d "$(DESTDIR)$(BINDIR)" "$(DESTDIR)$(LIBDIR)"
@@ -94,3 +94,13 @@ appimage:
 deb:
 	chmod +x packaging/debian/build-deb.sh
 	./packaging/debian/build-deb.sh
+
+# Regenerate packaging/arch/.SRCINFO from PKGBUILD (requires makepkg).
+aur-srcinfo:
+	chmod +x scripts/aur-publish.sh
+	./scripts/aur-publish.sh --printsrcinfo
+
+# Push packaging/arch to aur.archlinux.org (requires AUR SSH key on this host).
+aur-publish:
+	chmod +x scripts/aur-publish.sh
+	./scripts/aur-publish.sh

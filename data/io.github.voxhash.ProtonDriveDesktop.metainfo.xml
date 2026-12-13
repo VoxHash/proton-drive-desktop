@@ -29,6 +29,11 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.22.0" date="2026-12-12">
+        <description>
+            <p>AUR packaging path: release-tarball PKGBUILD with pinned SHA-256, .SRCINFO, and aur-publish / aur-sync-sums helpers (GUI only; official proton-drive CLI stays an optional AUR/optdepend).</p>
+        </description>
+    </release>
     <release version="1.21.0" date="2026-12-12">
         <description>
             <p>In-app Apply update &amp; restart: verify GitHub Release assets with SHA-256, replace a ~/.local user-install or the running AppImage, then relaunch — Download source and Open release remain as fallbacks; system/.deb installs do not elevate silently.</p>

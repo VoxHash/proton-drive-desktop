@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.22.0] — 2026-12-12
+
+### Added
+
+- **AUR packaging path**: `packaging/arch/PKGBUILD` now installs from the GitHub Release source tarball with a pinned SHA-256 (no `git`/`SKIP`), ships `.SRCINFO`, and adds `scripts/aur-publish.sh` / `make aur-publish` plus `scripts/aur-sync-sums.sh` to sync `pkgver` after each release. GUI only — optdepends on AUR `proton-drive-cli` / `proton-drive-cli-bin`; never vendors the official CLI.
+
+### Changed
+
+- README and `docs/installation.md` document Arch/AUR install and the publish/sync helpers
+
 ## [1.21.0] — 2026-12-12
 
 ### Added
@@ -368,6 +378,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - First GTK4 GUI for Proton's official Drive CLI on Linux
 - Live account listing, upload/download, trash, new folder
 
+[1.22.0]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.22.0
 [1.21.0]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.21.0
 [1.20.0]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.20.0
 [1.19.10]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.10

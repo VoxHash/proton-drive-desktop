@@ -158,6 +158,34 @@ def test_distribution_kit() -> None:
     assert "# Maintainer: VoxHash <contact@voxhash.dev>" in pkgbuild_text
     assert "users.noreply.github.com" not in pkgbuild_text
     assert "users.noreply.github.com" not in deb_text
+    assert "releases/download/v" in pkgbuild_text
+    assert "sha256sums=('SKIP')" not in pkgbuild_text
+    assert "git+$url" not in pkgbuild_text
+    assert "proton-drive-cli" in pkgbuild_text
+    assert "proton-drive-cli-bin" in pkgbuild_text
+    srcinfo = ROOT / "packaging" / "arch" / ".SRCINFO"
+    assert srcinfo.is_file(), srcinfo
+    srcinfo_text = srcinfo.read_text(encoding="utf-8")
+    assert "pkgbase = proton-drive-desktop" in srcinfo_text
+    assert "sha256sums = SKIP" not in srcinfo_text
+    assert "releases/download/v" in srcinfo_text
+
+    aur_publish = ROOT / "scripts" / "aur-publish.sh"
+    assert aur_publish.is_file(), aur_publish
+    aur_publish_text = aur_publish.read_text(encoding="utf-8")
+    assert "aur.archlinux.org" in aur_publish_text
+    assert "--dry-run" in aur_publish_text
+    assert "makepkg --printsrcinfo" in aur_publish_text
+
+    aur_sync = ROOT / "scripts" / "aur-sync-sums.sh"
+    assert aur_sync.is_file(), aur_sync
+    aur_sync_text = aur_sync.read_text(encoding="utf-8")
+    assert "SHA256SUMS" in aur_sync_text
+    assert "pkgver" in aur_sync_text
+
+    makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
+    assert "aur-publish:" in makefile
+    assert "aur-srcinfo:" in makefile
 
     copyright_f = ROOT / "packaging" / "debian" / "copyright"
     assert copyright_f.is_file(), copyright_f

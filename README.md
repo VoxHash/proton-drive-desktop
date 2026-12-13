@@ -158,9 +158,9 @@ On Debian/Ubuntu you can also keep using `./install.sh` (apt GTK deps + `make us
 | --- | --- | --- |
 | Proton Pass | Flatpak `me.proton.Pass` from Flathub | One command / Discover |
 | Proton VPN | Native `proton-vpn-gtk-app` from Arch extra | `pacman -S proton-vpn-gtk-app` |
-| Proton Drive | No official Linux GUI. This wrapper + official CLI | `./install.sh --guided`, `.deb`, or `make user-install` after CLI is on PATH |
+| Proton Drive | No official Linux GUI. This wrapper + official CLI | `./install.sh --guided`, `.deb`, AUR `proton-drive-desktop` (when published), or `make user-install` after CLI is on PATH |
 
-Remaining blockers vs Pass/VPN: no Flathub listing, no signed Arch extra package, the GUI is unsigned Python, and the official CLI must stay a separate install (do not redistribute Proton’s prebuilt CLI in this repo). A real AUR PKGBUILD lives in `packaging/arch/PKGBUILD` and depends on the CLI as an optional AUR package.
+Remaining blockers vs Pass/VPN: no Flathub listing, no signed Arch **extra** package, the GUI is unsigned Python, and the official CLI must stay a separate install (do not redistribute Proton’s prebuilt CLI in this repo). Arch users: `packaging/arch/PKGBUILD` + `.SRCINFO` target AUR `proton-drive-desktop` (GUI only; optdepends on `proton-drive-cli` / `proton-drive-cli-bin`). Maintainers: `./scripts/aur-sync-sums.sh` then `make aur-publish` — see [docs/installation.md](docs/installation.md#arch--aur).
 
 ## Usage
 

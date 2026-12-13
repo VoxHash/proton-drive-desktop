@@ -29,3 +29,13 @@ dist/deb-build/
 *.AppImage
 *.deb
 SHA256SUMS
+
+# Local marketing drafts (not part of docs kit / releases)
+.local-marketing/
+
+# makepkg scratch under packaging/arch (keep PKGBUILD + .SRCINFO)
+packaging/arch/src/
+packaging/arch/pkg/
+packaging/arch/*.tar.gz
+packaging/arch/*.pkg.tar.*
+packaging/arch/*.log

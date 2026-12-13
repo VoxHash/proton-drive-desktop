@@ -135,7 +135,30 @@ System-wide:
 sudo make PREFIX=/usr/local install
 ```
 
-Arch packaging (AUR-ready, not published): `packaging/arch/PKGBUILD`. It installs the GUI only; install the CLI from AUR or Proton’s download page.
+### Arch / AUR
+
+`packaging/arch/PKGBUILD` installs **this GTK GUI only** from the GitHub Release source tarball (pinned SHA-256). It does **not** vendor the official `proton-drive` CLI — install `proton-drive-cli` / `proton-drive-cli-bin` from the AUR, or Proton’s download page, separately.
+
+Once the package is live on the AUR:
+
+```bash
+yay -S proton-drive-desktop
+# or: paru -S proton-drive-desktop
+```
+
+Maintainer helpers (requires an AUR account SSH key on this host):
+
+```bash
+./scripts/aur-sync-sums.sh          # set pkgver + sha256sums from latest GitHub Release
+./scripts/aur-publish.sh --dry-run  # show plan
+make aur-publish                    # push packaging/arch to aur.archlinux.org
+```
+
+Local smoke build (does not install):
+
+```bash
+cd packaging/arch && makepkg -f
+```
 
 ## Uninstall
 
