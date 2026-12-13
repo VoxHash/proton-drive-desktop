@@ -73,7 +73,16 @@ from .config import (
 )
 from .i18n import _, apply_gtk_direction, language_choices, ngettext, normalize_language, restore_session_locale_env
 from .cli_verify import verify_proton_drive_binary
-from .gui_updates import GuiReleaseInfo, check_latest_gui_release, download_release_tarball
+from .gui_updates import (
+    ApplyResult,
+    GuiReleaseInfo,
+    InstallLayout,
+    apply_gui_update,
+    check_latest_gui_release,
+    detect_install_layout,
+    download_release_tarball,
+    spawn_relaunch,
+)
 from .notify import notify_worker_failure
 from .path_trigger import (
     PATH_TRIGGER_DEBOUNCE_SECONDS,
@@ -4623,28 +4632,43 @@ class DriveApp(Adw.Application):
         self.show_window()
         parent = self._window
 
-        def work() -> GuiReleaseInfo:
-            return check_latest_gui_release()
+        def work() -> tuple[GuiReleaseInfo, InstallLayout]:
+            return check_latest_gui_release(), detect_install_layout()
 
-        def done(info: GuiReleaseInfo) -> None:
+        def done(payload: tuple[GuiReleaseInfo, InstallLayout]) -> None:
+            info, layout = payload
             if parent is not None:
                 parent._toast(info.status_line)
             if info.update_available:
+                body = _(
+                    "{status}\n\n"
+                    "Apply update & restart replaces this GUI only after SHA-256 verify "
+                    "(never the official proton-drive CLI). "
+                    "Download / Open release stay available as fallbacks."
+                ).format(status=info.status_line)
+                if not layout.can_apply:
+                    body = _(
+                        "{status}\n\n"
+                        "{reason}\n\n"
+                        "Use Open release or Download source instead."
+                    ).format(status=info.status_line, reason=layout.reason)
                 dialog = Adw.MessageDialog(
                     transient_for=parent,
                     heading=_("GUI update available"),
-                    body=_(
-                        "{status}\n\n"
-                        "Open the GitHub Release page to review notes and download "
-                        "AppImage / .deb / source (SHA256SUMS). "
-                        "This check is for this GUI only — not Proton’s CLI."
-                    ).format(status=info.status_line),
+                    body=body,
                 )
                 dialog.add_response("close", _("Close"))
                 dialog.add_response("open", _("Open release"))
-                dialog.set_response_appearance("open", Adw.ResponseAppearance.SUGGESTED)
                 if info.tarball_url and info.sha256sums_url:
-                    dialog.add_response("tarball", _("Download source tarball"))
+                    dialog.add_response("tarball", _("Download source"))
+                if layout.can_apply and info.sha256sums_url and (
+                    (layout.kind == "appimage" and info.appimage_url)
+                    or (layout.kind in ("user", "source") and info.tarball_url)
+                ):
+                    dialog.add_response("apply", _("Apply & restart"))
+                    dialog.set_response_appearance("apply", Adw.ResponseAppearance.SUGGESTED)
+                else:
+                    dialog.set_response_appearance("open", Adw.ResponseAppearance.SUGGESTED)
                 dialog.connect("response", self._on_gui_update_dialog, info)
                 dialog.present()
 
@@ -4667,9 +4691,21 @@ class DriveApp(Adw.Application):
             except Exception as exc:  # noqa: BLE001
                 failed(exc)
 
+    def _relaunch_after_apply(self, result: ApplyResult) -> None:
+        try:
+            spawn_relaunch(result.relaunch_cmd)
+        except Exception as exc:  # noqa: BLE001
+            if self._window is not None:
+                self._window._toast(str(exc)[:160])
+            return
+        self.quit()
+
     def _on_gui_update_dialog(self, _dialog, response: str, info: GuiReleaseInfo) -> None:
         if response == "open":
             self._open_url(info.html_url or GITHUB_RELEASES_URL)
+            return
+        if response == "apply":
+            self._apply_gui_update_and_restart(info)
             return
         if response != "tarball":
             return
@@ -4687,6 +4723,38 @@ class DriveApp(Adw.Application):
         def failed(exc: BaseException) -> None:
             if parent is not None:
                 parent._toast(str(exc)[:160])
+
+        if parent is not None:
+            parent._bg(work, done, failed)
+        else:
+            try:
+                done(work())
+            except Exception as exc:  # noqa: BLE001
+                failed(exc)
+
+    def _apply_gui_update_and_restart(self, info: GuiReleaseInfo) -> None:
+        parent = self._window
+        if parent is not None:
+            parent._toast(_("Applying GUI update…"))
+
+        def work() -> ApplyResult:
+            return apply_gui_update(info)
+
+        def done(result: ApplyResult) -> None:
+            if parent is not None:
+                parent._toast(
+                    _("Updated to {version}. Restarting…").format(version=result.version)
+                )
+
+            def _relaunch() -> bool:
+                self._relaunch_after_apply(result)
+                return False
+
+            GLib.idle_add(_relaunch)
+
+        def failed(exc: BaseException) -> None:
+            if parent is not None:
+                parent._toast(str(exc)[:200])
 
         if parent is not None:
             parent._bg(work, done, failed)
@@ -5080,6 +5148,9 @@ class SettingsDialog(Adw.PreferencesDialog):
             description=_(
                 "Checks GitHub Releases for a newer Proton Drive Desktop build over HTTPS "
                 "(api.github.com / github.com only; no telemetry). "
+                "Apply update & restart replaces this GUI only after SHA-256 verify "
+                "(user-install or AppImage); Download / Open release stay as fallbacks. "
+                "System/.deb installs cannot elevate silently. "
                 "Separate from Account → CLI updates (official proton-drive)."
             ),
         )
@@ -5090,8 +5161,13 @@ class SettingsDialog(Adw.PreferencesDialog):
             subtitle=_("Checking GitHub Releases…"),
         )
         self._gui_release_info: GuiReleaseInfo | None = None
+        self._gui_install_layout: InstallLayout = detect_install_layout()
         self.gui_check_btn = Gtk.Button(label=_("Check"), valign=Gtk.Align.CENTER)
         self.gui_check_btn.connect("clicked", self._check_gui_updates)
+        self.gui_apply_btn = Gtk.Button(label=_("Apply & restart"), valign=Gtk.Align.CENTER)
+        self.gui_apply_btn.add_css_class("suggested-action")
+        self.gui_apply_btn.connect("clicked", self._apply_gui_update_clicked)
+        self.gui_apply_btn.set_visible(False)
         self.gui_open_btn = Gtk.Button(label=_("Open release"), valign=Gtk.Align.CENTER)
         self.gui_open_btn.connect("clicked", self._open_gui_release)
         self.gui_open_btn.set_visible(False)
@@ -5100,6 +5176,7 @@ class SettingsDialog(Adw.PreferencesDialog):
         self.gui_tarball_btn.set_visible(False)
         self.gui_update_row.add_suffix(self.gui_tarball_btn)
         self.gui_update_row.add_suffix(self.gui_open_btn)
+        self.gui_update_row.add_suffix(self.gui_apply_btn)
         self.gui_update_row.add_suffix(self.gui_check_btn)
         gui_updates.add(self.gui_update_row)
         app_page.add(gui_updates)
@@ -5432,25 +5509,60 @@ class SettingsDialog(Adw.PreferencesDialog):
 
         window._bg(self._load_live, self._on_live, self._on_live_error)
         window._bg(self._verify_cli_checksum, self._on_cli_checksum, lambda *_: None)
-        window._bg(check_latest_gui_release, self._apply_gui_release, self._on_gui_release_error)
+
+        def _initial_gui_check() -> tuple[GuiReleaseInfo, InstallLayout]:
+            return check_latest_gui_release(), detect_install_layout()
+
+        def _initial_gui_done(payload: tuple[GuiReleaseInfo, InstallLayout]) -> None:
+            info, layout = payload
+            self._gui_install_layout = layout
+            self._apply_gui_release(info)
+
+        window._bg(_initial_gui_check, _initial_gui_done, self._on_gui_release_error)
 
     def _check_gui_updates(self, *_args) -> None:
         self.gui_update_row.set_subtitle(_("Checking GitHub Releases…"))
-        self.window._bg(check_latest_gui_release, self._apply_gui_release, self._on_gui_release_error)
+
+        def work() -> tuple[GuiReleaseInfo, InstallLayout]:
+            return check_latest_gui_release(), detect_install_layout()
+
+        def done(payload: tuple[GuiReleaseInfo, InstallLayout]) -> None:
+            info, layout = payload
+            self._gui_install_layout = layout
+            self._apply_gui_release(info)
+
+        self.window._bg(work, done, self._on_gui_release_error)
 
     def _apply_gui_release(self, info: GuiReleaseInfo) -> None:
         self._gui_release_info = info
+        layout = self._gui_install_layout
         self.gui_version_row.set_subtitle(__version__)
-        self.gui_update_row.set_subtitle(info.status_line)
+        subtitle = info.status_line
+        if info.update_available and not layout.can_apply and layout.reason:
+            subtitle = f"{info.status_line} — {layout.reason}"
+        self.gui_update_row.set_subtitle(subtitle)
         self.gui_update_row.set_tooltip_text(info.raw)
         self.gui_open_btn.set_visible(True)
-        self.gui_tarball_btn.set_visible(bool(info.update_available and info.tarball_url and info.sha256sums_url))
+        self.gui_tarball_btn.set_visible(
+            bool(info.update_available and info.tarball_url and info.sha256sums_url)
+        )
+        can_apply = bool(
+            info.update_available
+            and layout.can_apply
+            and info.sha256sums_url
+            and (
+                (layout.kind == "appimage" and info.appimage_url)
+                or (layout.kind in ("user", "source") and info.tarball_url)
+            )
+        )
+        self.gui_apply_btn.set_visible(can_apply)
 
     def _on_gui_release_error(self, exc: BaseException) -> None:
         self._gui_release_info = None
         self.gui_update_row.set_subtitle(str(exc)[:160])
         self.gui_open_btn.set_visible(True)
         self.gui_tarball_btn.set_visible(False)
+        self.gui_apply_btn.set_visible(False)
 
     def _open_gui_release(self, *_args) -> None:
         info = self._gui_release_info
@@ -5479,6 +5591,15 @@ class SettingsDialog(Adw.PreferencesDialog):
             self.window._toast(str(exc)[:160])
 
         self.window._bg(work, done, failed)
+
+    def _apply_gui_update_clicked(self, *_args) -> None:
+        info = self._gui_release_info
+        if info is None:
+            self.window._toast(_("Check for GUI updates first"))
+            return
+        app = self.window.get_application()
+        if app is not None:
+            app._apply_gui_update_and_restart(info)
 
     def _verify_cli_checksum(self):
         return verify_proton_drive_binary()

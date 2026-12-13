@@ -56,7 +56,17 @@ sudo apt-get install -y python3 python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 \
 
 ## GUI updates from GitHub Releases
 
-After install, Help → **Check for GUI updates** or Settings → Application → **This GUI** compares the running version to the latest [GitHub Release](https://github.com/VoxHash/proton-drive-desktop/releases). HTTPS only (`api.github.com` / `github.com`); no custom CDN and no telemetry. A newer build opens the release page (AppImage / `.deb` / source + `SHA256SUMS`) or can download a checksum-verified source tarball — the app does **not** silently replace itself. This path is separate from Settings → CLI updates (official `proton-drive`).
+After install, Help → **Check for GUI updates** or Settings → Application → **This GUI** compares the running version to the latest [GitHub Release](https://github.com/VoxHash/proton-drive-desktop/releases). HTTPS only (`api.github.com` / `github.com`); no custom CDN and no telemetry.
+
+When a newer build exists:
+
+| Action | Behavior |
+| --- | --- |
+| **Apply & restart** (primary) | Explicit click only. Verifies `SHA256SUMS`, then replaces a `~/.local` user-install (from the release source tarball) or swaps the running AppImage, and relaunches one instance. Never modifies the official `proton-drive` CLI. Unavailable for system/`.deb` installs (no silent elevation). |
+| **Download source** | Saves a checksum-verified source tarball without installing. |
+| **Open release** | Opens the GitHub Release page (AppImage / `.deb` / notes). |
+
+This path is separate from Settings → CLI updates (official `proton-drive`).
 
 ## Debian / Ubuntu `.deb`
 

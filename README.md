@@ -25,7 +25,7 @@ Not affiliated with Proton AG. The app/tray icon is Proton’s official Drive ma
 - Deep name search across My files / Shared via official `filesystem list` walk (cancelable; no content index)
 - Account takeout wizard (Settings / Help) wrapping official `proton-drive takeout run`
 - Folder size in Properties via `proton-drive filesystem size` (CLI 0.9.0+)
-- Help and Settings (official Drive Help URL, live CLI account, Storage quota Unavailable until Proton’s CLI exposes it, CLI version vs Proton newer check, **GUI updates** via GitHub Releases — separate from CLI updates, theme, language, download folder, parallel transfers, drag-out toggle, account takeout, always-on folder, CLI path, autostart)
+- Help and Settings (official Drive Help URL, live CLI account, Storage quota Unavailable until Proton’s CLI exposes it, CLI version vs Proton newer check, **GUI updates** via GitHub Releases with **Apply & restart** / Download / Open release — separate from CLI updates, theme, language, download folder, parallel transfers, drag-out toggle, account takeout, always-on folder, CLI path, autostart)
 - Always-on folder pairs (official CLI 0.9.0 cannot FUSE-mount; multi-folder local ↔ `/my-files/...`; Guided setup; Pause / resume from Settings and tray; Activity history of recent passes)
 - **Interop, not replace** — FUSE / rclone / TrueNAS / Home Assistant are documented by link only (not vendored): see [docs/usage.md](docs/usage.md#interop-not-replace)
 - System tray on KDE/Ayatana: close hides, Quit from the tray exits; Pause / Resume sync when always-on is enabled
@@ -183,7 +183,7 @@ Open the primary menu (hamburger) for **Settings**, **Guided setup**, **Proton D
 | Settings → Always-on / Sync pairs | Enable, multi-folder local↔`/my-files/...` pairs, Pause sync, Guided setup, live Activity (worker + recent passes), autostart skip/merge worker (not FUSE) | `~/Proton Drive`, off until enabled |
 | Settings → Sync direction | Bidirectional (default), upload-only, or download-only (`gui.json` `sync_direction`) | Bidirectional |
 | Settings → CLI version / CLI updates | Live `proton-drive version` (current CLI vs whether Proton reports a newer one) | From the installed CLI |
-| Settings → This GUI / Help → Check for GUI updates | GitHub Releases check for this desktop app (open release page or SHA-256-verified source tarball; never silent install; not CLI updates) | HTTPS to GitHub only |
+| Settings → This GUI / Help → Check for GUI updates | GitHub Releases check; **Apply & restart** (user-install / AppImage after SHA-256 verify) or Download / Open release fallbacks; never silent / never elevates for `.deb`; not CLI updates | HTTPS to GitHub only |
 | Settings → CLI path | File picker for the `proton-drive` binary | PATH or `~/.local/bin/proton-drive` |
 | Settings → Start with this session | XDG autostart | Off |
 | Settings → Sync interval (seconds) | Always-on poll interval for GUI due-checks and systemd timer (`gui.json` `sync_interval_seconds`) | 300 (60–86400) |

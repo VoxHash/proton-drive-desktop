@@ -29,6 +29,11 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.21.0" date="2026-12-12">
+        <description>
+            <p>In-app Apply update &amp; restart: verify GitHub Release assets with SHA-256, replace a ~/.local user-install or the running AppImage, then relaunch — Download source and Open release remain as fallbacks; system/.deb installs do not elevate silently.</p>
+        </description>
+    </release>
     <release version="1.20.0" date="2026-12-12">
         <description>
             <p>Guided installer (scripts/guided-install.sh / ./install.sh --guided): interactive Linux wrapper for user-install, AppImage download, or verified .deb with no silent elevation and SHA256SUMS checks before install.</p>

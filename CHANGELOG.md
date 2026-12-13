@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.21.0] — 2026-12-12
+
+### Added
+
+- **Apply update & restart** for this GUI (Help → Check for GUI updates; Settings → Application → This GUI): after GitHub Releases check + SHA-256 verify, replaces a `~/.local` user-install from the release source tarball or swaps the running AppImage, then relaunches one instance. Never touches the official `proton-drive` CLI. System/`.deb` installs cannot elevate silently — Apply stays unavailable and Open release / Download source remain.
+
+### Changed
+
+- GUI update dialog and Settings buttons: **Apply & restart** is primary when the layout supports it; **Download source** and **Open release** stay as secondary fallbacks
+
 ## [1.20.0] — 2026-12-12
 
 ### Added
@@ -358,6 +368,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - First GTK4 GUI for Proton's official Drive CLI on Linux
 - Live account listing, upload/download, trash, new folder
 
+[1.21.0]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.21.0
 [1.20.0]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.20.0
 [1.19.10]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.10
 [1.19.9]: https://github.com/VoxHash/proton-drive-desktop/releases/tag/v1.19.9
