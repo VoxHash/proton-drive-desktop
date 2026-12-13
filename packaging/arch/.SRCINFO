@@ -1,6 +1,6 @@
 pkgbase = proton-drive-desktop
 	pkgdesc = Unofficial GTK4 GUI for the official Proton Drive CLI
-	pkgver = 1.21.0
+	pkgver = 1.22.0
 	pkgrel = 1
 	url = https://github.com/VoxHash/proton-drive-desktop
 	arch = any
@@ -16,7 +16,7 @@ pkgbase = proton-drive-desktop
 	optdepends = libsecret: store the official CLI session (GNOME Keyring / KWallet)
 	optdepends = proton-drive-cli: official CLI built from ProtonDriveApps/sdk (AUR)
 	optdepends = proton-drive-cli-bin: official prebuilt proton-drive binary (AUR)
-	source = proton-drive-desktop-1.21.0.tar.gz::https://github.com/VoxHash/proton-drive-desktop/releases/download/v1.21.0/proton-drive-desktop-1.21.0.tar.gz
-	sha256sums = 9a909e909a7491ed356f78f5b7c3c888a42565a7a034fe0807a98e0d277c8a04
+	source = proton-drive-desktop-1.22.0.tar.gz::https://github.com/VoxHash/proton-drive-desktop/releases/download/v1.22.0/proton-drive-desktop-1.22.0.tar.gz
+	sha256sums = 9578d86a26b550fec8f2fc539f87e0d83b8b109c135d6f254d3ef20b8f97f27e
 
 pkgname = proton-drive-desktop

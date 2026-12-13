@@ -1,6 +1,6 @@
 # Maintainer: VoxHash <contact@voxhash.dev>
 pkgname=proton-drive-desktop
-pkgver=1.21.0
+pkgver=1.22.0
 pkgrel=1
 pkgdesc='Unofficial GTK4 GUI for the official Proton Drive CLI'
 arch=(any)
@@ -15,7 +15,7 @@ optdepends=(
 makedepends=(gettext)
 # GitHub Release source tarball (GUI only; never vendors proton-drive).
 source=("$pkgname-$pkgver.tar.gz::$url/releases/download/v$pkgver/$pkgname-$pkgver.tar.gz")
-sha256sums=('9a909e909a7491ed356f78f5b7c3c888a42565a7a034fe0807a98e0d277c8a04')
+sha256sums=('9578d86a26b550fec8f2fc539f87e0d83b8b109c135d6f254d3ef20b8f97f27e')
 
 package() {
     cd "$srcdir/$pkgname-$pkgver"
